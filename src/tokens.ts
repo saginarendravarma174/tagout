@@ -4,7 +4,7 @@ import { getAddress, type Address } from 'viem'
 //
 // `name` and `version` are the token contract's EIP-712 domain values. A
 // signature made with the wrong ones is useless on chain, so they are checked
-// against the contract itself (see test/onchain, not yet written) and never
+// against the contract itself (see test/onchain/usdc.fork.ts) and never
 // taken from the caller.
 export type Token = {
   symbol: string

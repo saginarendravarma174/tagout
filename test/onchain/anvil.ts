@@ -17,14 +17,21 @@ import {
   type Hex,
 } from 'viem'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
-import { baseSepolia } from 'viem/chains'
-import { TOKENS } from '../../src/tokens.ts'
+import { base, baseSepolia } from 'viem/chains'
+import { TOKENS, type Token } from '../../src/tokens.ts'
 
 // A local copy of Base Sepolia (an Anvil fork) for tests. Nothing here is sent
 // to a real network: the fork reads public chain state once and then runs on
 // this machine only.
 
 export const USDC = TOKENS[0]! // Base Sepolia
+
+// Which network is copied. Base Sepolia unless a test asks for Base itself.
+// A copy of Base holds real contracts and real state, and still nothing done
+// to it leaves this machine: no real payment is made.
+export type Net = { token: Token; chain: typeof baseSepolia | typeof base; forkUrl: string }
+export const SEPOLIA: Net = { token: TOKENS[0]!, chain: baseSepolia, forkUrl: 'https://sepolia.base.org' }
+export const BASE: Net = { token: TOKENS[1]!, chain: base, forkUrl: process.env.BASE_FORK_URL ?? 'https://mainnet.base.org' }
 
 export const usdcAbi = parseAbi([
   'function balanceOf(address) view returns (uint256)',
@@ -35,13 +42,15 @@ export const usdcAbi = parseAbi([
 
 export type Authorization = { from: Address; to: Address; value: bigint; validAfter: bigint; validBefore: bigint; nonce: Hex }
 
-export async function startAnvil(port: number) {
+export async function startAnvil(port: number, net: Net = SEPOLIA) {
+  const USDC = net.token
+  const chain = net.chain
   const url = `http://127.0.0.1:${port}`
   const local = join(homedir(), '.foundry', 'bin', 'anvil')
-  const anvil = spawn(existsSync(local) ? local : 'anvil', ['--fork-url', 'https://sepolia.base.org', '--port', String(port), '--silent'])
+  const anvil = spawn(existsSync(local) ? local : 'anvil', ['--fork-url', net.forkUrl, '--port', String(port), '--silent'])
 
-  const publicClient = createPublicClient({ chain: baseSepolia, transport: http(url) })
-  const testClient = createTestClient({ chain: baseSepolia, mode: 'anvil', transport: http(url) })
+  const publicClient = createPublicClient({ chain, transport: http(url) })
+  const testClient = createTestClient({ chain, mode: 'anvil', transport: http(url) })
   for (let i = 0; i < 100; i++) {
     try {
       await publicClient.getChainId()
@@ -67,7 +76,7 @@ export async function startAnvil(port: number) {
   async function fundedWallet() {
     const account = privateKeyToAccount(generatePrivateKey())
     await testClient.setBalance({ address: account.address, value: parseEther('1') })
-    return createWalletClient({ account, chain: baseSepolia, transport: http(url) })
+    return createWalletClient({ account, chain, transport: http(url) })
   }
 
   // Submit a signed payment the way a facilitator would. The submitter only

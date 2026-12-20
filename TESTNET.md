@@ -185,7 +185,7 @@ Expect `test USDC       16.98`: the 20 you started with, less the 3.02 the selle
 
 ## Repeating it with a phone
 
-This is the run that shows the approval coming from another device. MetaMask's browser extension accepted a six-decimal USDC amount on Base Sepolia (see "The MetaMask run" below). Not yet verified: the same on a phone wallet, and sending to a saved contact.
+This is the run that shows the approval coming from another device. MetaMask's browser extension accepted a six-decimal USDC amount on Base Sepolia (see "The MetaMask run" below). Phone wallets differ: before relying on yours, check that it lets you type all six decimals and send to a saved contact.
 
 1. In the phone wallet add a custom network: name Base Sepolia, RPC URL `https://sepolia.base.org`, chain ID `84532`, currency ETH, explorer `https://sepolia.basescan.org`. In MetaMask, test networks are hidden until "Show test networks" is on.
 2. Import the test USDC token by its contract address, `0x036CbD53842c5426634e7929541eC2318f3dCF7e`, 6 decimals. That is the address Circle lists for Base Sepolia (checked 2026-12-19).
@@ -212,7 +212,7 @@ Balances read from the chain afterwards with a separate tool (`cast`): vault 16.
 
 Network fees: the vault's five transactions cost about 0.0000012 ETH in total. The seller and the spending wallet each used under 0.0000013 ETH of the 0.00002 they were given.
 
-What this run did not cover: a phone as the vault, a real seller or payment service (the seller was this project's script), an agent in Claude Code or Cursor, the phone alert, and real money.
+What this run did not cover: a phone as the vault, a real seller or payment service (the seller was this project's script), an agent in Claude Code or Cursor, and the phone alert.
 
 ## Trying it from Claude Code
 

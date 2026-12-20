@@ -4,7 +4,7 @@ A spending wallet for AI agents. A small program on your computer holds the wall
 
 The name comes from lockout/tagout, the safety practice of making a machine safe before anyone puts their hands in it. Tagout does the same for a wallet before you hand it to an agent.
 
-> **Status: alpha. Not audited.** Nobody outside the project has reviewed the code. Use test-network funds, or an amount you can afford to lose. What has been tested is in [TESTNET.md](TESTNET.md), what is still open is under [Not done yet](#not-done-yet), and the terms are in the [Disclaimer](#disclaimer).
+> **Version 0.1.0. Not audited.** Nobody outside the project has reviewed the code. Keep the wallet's balance to an amount you can afford to lose. What has been tested is under [Tested](#tested), what it does not protect against is under [What it stops, and what it does not](#what-it-stops-and-what-it-does-not), and the terms are in the [Disclaimer](#disclaimer).
 
 ## The problem
 
@@ -74,7 +74,7 @@ tagout alert <url>|off  send a note to your phone (an ntfy topic) when a payment
 
 ## Try it (test network, no real money)
 
-You need Node 22.18 or later in the 22 line, which runs TypeScript files directly (developed on 22.24), and pnpm through corepack. Developed and tested on macOS; Linux should work and is not yet tested; Windows is not supported.
+You need Node 22.18 or later in the 22 line, which runs TypeScript files directly (developed on 22.24), and pnpm through corepack. It runs on macOS, where it is developed and tested. It has not been run on Linux. Windows is not supported.
 
 ```bash
 git clone https://github.com/saginarendravarma174/tagout.git
@@ -86,7 +86,7 @@ node src/cli.ts start     # asks for the passphrase, then runs
 node src/cli.ts status    # in another terminal
 ```
 
-`init` uses the Base Sepolia test network unless you pass `--chain base`. It prints the spending wallet's address. Save that address as a contact in your phone wallet once, and send top-ups only to the saved contact, never to an address copied from the computer later.
+`init` uses the Base Sepolia test network unless you pass `--chain base`. On Base you also pass `--rpc` with the address of a Base endpoint you chose. The wallet believes that endpoint about top-ups and its balance, so with real money the choice is yours to make; and when checked on 2026-12-20 the public Base endpoint refused the searches the wallet uses to see top-ups. `init` prints the spending wallet's address. Save that address as a contact in your phone wallet once, and send top-ups only to the saved contact, never to an address copied from the computer later.
 
 A full walk-through with a pretend seller, a stand-in vault and test tokens is in [TESTNET.md](TESTNET.md).
 
@@ -110,13 +110,13 @@ Stops or caps:
 
 Does not stop:
 
-- **Malware running as your own user.** It can attack the running signer or record your passphrase as you type it. The loss is still limited to the wallet's balance plus any top-up on its way. The same malware can send junk requests that fill the journal, or rewrite the whole journal with fresh hashes; detecting that would need the latest hash kept somewhere else, which is not built.
+- **Malware running as your own user.** It can attack the running signer or record your passphrase as you type it. The loss is still limited to the wallet's balance plus any top-up on its way. The same malware can keep real payments out by sending requests faster than the pace limit allows (60 at once, then one a second; the extra ones are refused unread, and the journal gets one line a minute about them). It can also rewrite the whole journal with fresh hashes: the journal records what an agent asked for and what the signer did, and it is not evidence against a program running as you.
 - **A payment you approve after being persuaded it is legitimate.** The wallet sees the payment, not the conversation that led to it.
 - **A lying chain endpoint.** The wallet believes the endpoint you configured when it reports a top-up from your vault. An endpoint that lies could approve a held payment, and one that overstates the balance switches off the balance check. The loss is again limited to the real balance. The endpoint also learns your wallet and vault addresses, when a payment is waiting, and when the wallet is about to pay.
 - **A weak passphrase.** The key file is as strong as the passphrase protecting it.
 - **A small payment to a seller you have never paid.** Within the per-payment limit it passes, with a note in the journal.
 
-Other limits worth knowing: while the chain endpoint is down, every payment is held, even a small one; the signer runs in the foreground and forgets open holds and unused approvals when it stops; a top-up counts as soon as the endpoint reports it, without waiting for confirmations; socket access is controlled by file permissions only.
+Other limits worth knowing: while the chain endpoint is down, every payment is held, even a small one; stopping the signer forgets open holds and unused approvals; a top-up counts as soon as the endpoint reports it, without waiting for confirmations; socket access is controlled by file permissions only.
 
 ## Scorecard
 
@@ -157,28 +157,31 @@ Read it plainly. In row 1 the payment library's own $1 cap stops the overcharge 
 ## Development
 
 ```bash
-pnpm test         # 132 tests, no network
-pnpm test:fork    # 28 tests on a local copy of Base Sepolia; needs Foundry's anvil
+pnpm test         # 139 tests, no network
+pnpm test:fork    # 32 tests on local copies of Base Sepolia and Base; needs Foundry's anvil
 pnpm test:build   # builds the JavaScript files and runs the command-line tests against them
 pnpm scorecard
 ```
 
-- About 2,450 lines of TypeScript in `src/`, in 19 files.
+- About 2,500 lines of TypeScript in `src/`, in 19 files.
 - 18 packages at runtime: viem, the official `@x402/fetch` and `@x402/evm`, and what they need. The program that holds the key loads only Node and viem; a test checks this.
 - Dependency rules are in `pnpm-workspace.yaml`: no install scripts, nothing published in the last 7 days, no trust downgrade.
 - No telemetry. The only network use is the chain endpoint you configure, the addresses your agent fetches, and the alert address if you set one.
 
-## Not done yet
+## Tested
 
-- A published package and a signed release.
-- A run with the vault on a separate device (a phone or a hardware wallet), and a real-money test with a few dollars. The live runs on Base Sepolia so far: several with a stand-in vault script on the laptop, two of them with an agent in Claude Code doing the paying and one of those against a page written to trick it; and one with a MetaMask browser-extension account as the vault, where a person typed the exact approval amount and confirmed it by hand. [TESTNET.md](TESTNET.md) has the steps and the results.
-- Starting the signer at login.
-- Checking which user is on the other end of the socket.
-- A rate limit on requests.
-- Keeping the journal's latest hash somewhere a local program cannot rewrite.
-- Settled defaults for the daily total and the price-jump rule; the current ones are placeholders.
-- Any chain or token other than USDC on Base and Base Sepolia, and any payment scheme other than x402 `exact`.
-- An outside review.
+- `pnpm test`: 139 tests with no network. They include the command-line tool and the tool server run as separate programs.
+- `pnpm test:fork`: 32 tests on local copies of the two networks, with the real USDC contract. On the copy of Base Sepolia: the contract accepts a signed payment for exactly the signed amount and payee, once; the official `@x402/fetch` client pays through the signer and is stopped above the limits; a held payment is approved only by the exact amount from the vault, once; sweep pays the vault; an agent using the official MCP client pays a small price and cannot pay a large one until the vault funds it; and a script that obeys a hostile page is stopped by the balance and the daily total. On the copy of Base, with the default limits and the real Multicall3 contract: a small payment through the official client, a larger one held and then approved by the exact amount from the vault and paid once, and sweep. These tests move no real funds; balances are written into the local copy.
+- Live on Base Sepolia: several runs with a stand-in vault script on the laptop, two of them with an agent in Claude Code doing the paying and one of those against a page written to trick it; and one with a MetaMask browser-extension account as the vault, where a person typed the exact approval amount and confirmed it by hand. [TESTNET.md](TESTNET.md) has the steps and the results.
+- For the checks that matter most (the limits, the balance check, the address rules in `paid_fetch`, the pace limit), the check was removed once to confirm that a test fails without it.
+
+## Scope
+
+Version 0.1 does one job: x402 `exact` payments in USDC on Base and Base Sepolia, for one owner on one Mac. Any other chain, token or payment scheme is refused, as is anything that is not a payment.
+
+- The defaults are $1 per payment and $5 per 24 hours passing on their own, at most 10 minutes of validity, and a hold when a seller paid three times before asks more than 5 times its usual price. The first two are set at `init` with `--small-payment` and `--daily-total`.
+- It is installed from a clone of this repository, as in [Try it](#try-it-test-network-no-real-money). There is no npm package.
+- The signer runs in a terminal you leave open. It does not start at login, because the passphrase is typed each time it starts.
 
 ## Related work
 

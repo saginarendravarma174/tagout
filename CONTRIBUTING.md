@@ -22,7 +22,7 @@ pnpm test:build   # builds dist/ and runs the command-line tests against it
 pnpm audit
 ```
 
-Developed and tested on macOS. Linux should work and is not yet tested. Windows is not supported: the signer relies on a Unix socket and file permissions.
+Developed and tested on macOS. It has not been run on Linux. Windows is not supported: the signer relies on a Unix socket and file permissions.
 
 ## What a change needs
 

@@ -15,7 +15,7 @@ import { loadKeystore, replaceKeystore, saveNewKeystore, seal, unseal } from './
 import { DEFAULT_LIMITS, TRIAL_CEILING, TRIAL_SECONDS, median, type Limits } from './policy.ts'
 import { checkFolder, startService, takeLock } from './service.ts'
 import { DEFAULT_RPC, checkSettings, type Settings } from './settings.ts'
-import { Signer } from './signer.ts'
+import { DEFAULT_RATE, Signer } from './signer.ts'
 import { sweep as sweepToVault } from './sweep.ts'
 import { TOKENS } from './tokens.ts'
 import { Watcher, chainReader } from './watcher.ts'
@@ -45,7 +45,8 @@ Options
   --chain <name>          base-sepolia (default, test network) or base
   --small-payment <usd>   largest payment that passes on its own (default 1)
   --daily-total <usd>     most that passes on its own in 24 hours (default 5)
-  --rpc <url>             where to read the chain (default: the network's public endpoint)
+  --rpc <url>             where to read the chain (default on the test network: its public
+                          endpoint; on base you must name one)
   --alert-url <url>       an ntfy topic to notify when a payment is held (default: none)
   mcp only:
   --allow-local           let the agent fetch http and private addresses (for testing only)
@@ -158,6 +159,14 @@ async function init(flags: Flags): Promise<void> {
 
   const chain = CHAINS[flags.chain ?? 'base-sepolia']
   if (!chain) throw new Error(`unknown chain "${flags.chain}"; use base-sepolia or base`)
+  // On Base the owner names the endpoint. The wallet believes it about
+  // top-ups and the balance, so with real money it should be a deliberate
+  // choice; and the public Base endpoint refused the log searches the wallet
+  // uses to see top-ups when it was checked on 2026-12-20, so a held payment
+  // could not have been approved through it.
+  if (chain.id === 8453 && !flags.rpc) {
+    throw new Error('Base needs --rpc <address of a Base endpoint you chose>. The wallet reads your top-ups and its balance there, and the public endpoint does not answer the searches it needs.')
+  }
 
   let vaultText = flags.vault
   if (!vaultText) {
@@ -239,6 +248,7 @@ async function start(flags: Flags): Promise<void> {
         chainId: settings.chainId,
         trialUntil: settings.trialUntil,
         funds: fundsReader(settings, store.address),
+        rate: DEFAULT_RATE,
       }),
     { balance },
   )

@@ -152,6 +152,30 @@ describe('the command-line tool', () => {
     expect(journal.out).toMatch(/held\s+\$0\.05 to 0x1111.*the balance could not be read/)
   })
 
+  it('will not set up a wallet for Base without a chain endpoint the owner chose', async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'tg-')), 'w')
+    const made = await run(['init', '--dir', dir, '--chain', 'base', '--vault', OTHER, '--passphrase-stdin'], PASS + '\n')
+    expect(made.code).toBe(1)
+    expect(made.err).toMatch(/Base needs --rpc/)
+    expect(existsSync(join(dir, 'wallet.keystore.json'))).toBe(false)
+
+    const named = await run(['init', '--dir', dir, '--chain', 'base', '--vault', OTHER, '--rpc', 'https://base.example', '--passphrase-stdin'], PASS + '\n')
+    expect(named.code).toBe(0)
+    expect(named.out).toMatch(/network\s+Base \(REAL money\)/)
+    expect(named.out).toMatch(/reads\s+https:\/\/base\.example/)
+  })
+
+  it('does not let a flood of junk requests fill the journal', async () => {
+    const { dir } = await freshWallet()
+    await startSigner(dir)
+    const socket = join(dir, 'signer.sock')
+    for (let i = 0; i < 150; i++) expect(await ask(socket, { method: 'sign', params: { junk: i } })).toEqual({ status: 'refused' })
+
+    const lines = readFileSync(join(dir, 'payments.journal.jsonl'), 'utf8').trim().split('\n')
+    expect(lines.length).toBeLessThan(80) // the first 60 or so, and one line about the flood
+    expect(lines.filter((l) => l.includes('arriving faster'))).toHaveLength(1)
+  })
+
   it('refuses a payment that is valid on a different chain', async () => {
     const { dir, address } = await freshWallet() // set up for the test network
     await startSigner(dir)

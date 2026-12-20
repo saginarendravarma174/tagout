@@ -22,8 +22,20 @@ export type SignerOptions = {
   // that is for tests that have no chain.
   funds?: FundsReader
   fundsTimeoutMs?: number
+  // How fast signing requests may arrive. The running signer always sets it.
+  // Without it there is no limit; that is for tests.
+  rate?: Rate
   now?: () => number // seconds since epoch; tests pass a fixed clock
 }
+
+// A pace limit on signing requests: up to `burst` at once, then `perSecond`.
+// Every request is written to the journal, so without a limit a program on
+// this machine could fill the disk with junk requests. Past the limit a
+// request is refused unread and the journal gets one line a minute, not one
+// per request. The default is far above what an agent paying for pages needs.
+// Limit: a program that keeps asking this fast also keeps real payments out.
+export type Rate = { burst: number; perSecond: number }
+export const DEFAULT_RATE: Rate = { burst: 60, perSecond: 1 }
 
 // After the owner funds a hold, the agent has this long to retry the payment.
 export const GRANT_SECONDS = 900
@@ -63,6 +75,10 @@ export class Signer {
   private readonly fundsTimeoutMs: number
   private inFlight: InFlight[] = []
   private last: Promise<unknown> = Promise.resolve() // the request being handled, or the one before it
+  private readonly rate: Rate | null
+  private allowance = 0 // requests that may still be taken right now
+  private allowanceAt = 0 // when the allowance was last topped up
+  private tooFastNotedAt = -Infinity
 
   constructor(options: SignerOptions) {
     this.account = privateKeyToAccount(options.privateKey)
@@ -74,6 +90,9 @@ export class Signer {
     this.now = options.now ?? (() => Math.floor(Date.now() / 1000))
     this.funds = options.funds ?? null
     this.fundsTimeoutMs = options.fundsTimeoutMs ?? FUNDS_READ_MS
+    this.rate = options.rate ?? null
+    this.allowance = this.rate?.burst ?? 0
+    this.allowanceAt = this.now()
 
     // Payments signed before a restart may still be collected. They are in
     // the journal, which already supplies the daily total.
@@ -124,8 +143,26 @@ export class Signer {
     return mine
   }
 
+  // True when this request is over the pace limit. Uses one unit of the
+  // allowance otherwise.
+  private tooFast(now: number): boolean {
+    if (!this.rate) return false
+    this.allowance = Math.min(this.rate.burst, this.allowance + Math.max(0, now - this.allowanceAt) * this.rate.perSecond)
+    this.allowanceAt = now
+    if (this.allowance >= 1) {
+      this.allowance -= 1
+      return false
+    }
+    if (now - this.tooFastNotedAt >= 60) {
+      this.tooFastNotedAt = now
+      this.journal.append('refused', now, `requests are arriving faster than ${this.rate.burst} at once and ${this.rate.perSecond} a second; the extra ones are refused unread and not listed one by one`, null)
+    }
+    return true
+  }
+
   private async handleOne(request: unknown): Promise<Result> {
     const now = this.now()
+    if (this.tooFast(now)) return { status: 'refused', reason: 'too many requests' }
 
     let payment: Payment
     try {

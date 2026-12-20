@@ -14,7 +14,9 @@ export type Settings = {
   limits: Limits
 }
 
-// Public endpoints, used unless the owner names another at setup.
+// Public endpoints. The test network's is the default at setup. On Base the
+// owner must name an endpoint at setup (see `init` in cli.ts); the entry here
+// is only what an old wallet file without one falls back to.
 export const DEFAULT_RPC: Record<number, string> = {
   84532: 'https://sepolia.base.org',
   8453: 'https://mainnet.base.org',
