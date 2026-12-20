@@ -50,8 +50,9 @@ for (const [net, bits] of [
 
 type Target = { address: string; family: 4 | 6 }
 
-// Decide where a request to `url` would connect, or refuse it.
-export async function resolveTarget(url: URL, allowLocal = false): Promise<Target> {
+// Decide where a request to `url` may connect, or refuse it. Every address
+// returned has passed the check, so the connection may use any of them.
+export async function resolveTargets(url: URL, allowLocal = false): Promise<Target[]> {
   if (url.protocol !== 'https:' && !(allowLocal && url.protocol === 'http:')) throw new Blocked('only https addresses are fetched')
   if (url.username || url.password) throw new Blocked('addresses with a user name or password are not fetched')
 
@@ -67,7 +68,12 @@ export async function resolveTarget(url: URL, allowLocal = false): Promise<Targe
   if (!allowLocal && found.some((a) => PRIVATE.check(a.address, a.family === 6 ? 'ipv6' : 'ipv4'))) {
     throw new Blocked('addresses on this machine or a private network are not fetched')
   }
-  return found[0]!
+  return found
+}
+
+// The first address a request to `url` would try.
+export async function resolveTarget(url: URL, allowLocal = false): Promise<Target> {
+  return (await resolveTargets(url, allowLocal))[0]!
 }
 
 function readBody(res: IncomingMessage, maxBytes: number): Promise<Buffer> {
@@ -89,7 +95,7 @@ function readBody(res: IncomingMessage, maxBytes: number): Promise<Buffer> {
 
 export async function safeFetch(input: Request, options: SafeFetchOptions = {}): Promise<Response> {
   const url = new URL(input.url)
-  const target = await resolveTarget(url, options.allowLocal)
+  const targets = await resolveTargets(url, options.allowLocal)
   const body = input.body ? Buffer.from(await input.arrayBuffer()) : null
   const headers: Record<string, string> = {}
   input.headers.forEach((value, name) => (headers[name] = value))
@@ -99,13 +105,15 @@ export async function safeFetch(input: Request, options: SafeFetchOptions = {}):
     const req = send(url, {
       method: input.method,
       headers,
-      agent: false, // a fresh connection every time, to the address checked above
+      agent: false, // a fresh connection every time, to an address checked above
       signal: AbortSignal.timeout(options.timeoutMs ?? 30_000),
-      // Connect to the checked address, whatever the name says by now.
+      // Connect only to the checked addresses, whatever the name says by now.
+      // Given the whole list, Node tries the next one when the first does not
+      // answer (a name with an IPv6 and an IPv4 address, on a network with one).
       lookup: (_host, opts, done) => {
         const all = typeof opts === 'object' && opts.all
-        if (all) (done as (e: null, a: Target[]) => void)(null, [target])
-        else (done as (e: null, a: string, f: number) => void)(null, target.address, target.family)
+        if (all) (done as (e: null, a: Target[]) => void)(null, targets)
+        else (done as (e: null, a: string, f: number) => void)(null, targets[0]!.address, targets[0]!.family)
       },
     })
     req.on('response', resolve)

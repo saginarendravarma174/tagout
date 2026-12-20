@@ -155,7 +155,7 @@ Read it plainly. In row 1 the payment library's own $1 cap stops the overcharge 
 ## Development
 
 ```bash
-pnpm test         # 131 tests, no network
+pnpm test         # 132 tests, no network
 pnpm test:fork    # 28 tests on a local copy of Base Sepolia; needs Foundry's anvil
 pnpm test:build   # builds the JavaScript files and runs the command-line tests against them
 pnpm scorecard

@@ -1,3 +1,4 @@
+import { lookup } from 'node:dns/promises'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -79,6 +80,23 @@ describe('the fetch itself', () => {
     const base = await localServer((_req, res) => res.end('ok'))
     const answer = await safeFetch(new Request(base.replace('127.0.0.1', 'localhost')), { allowLocal: true })
     expect(await answer.text()).toBe('ok')
+  })
+
+  // `localhost` usually has an IPv4 and an IPv6 address, in an order that
+  // differs between machines. Whichever comes first, a server that listens on
+  // only one of them must still be reached, so one of these two servers is
+  // always behind the second address.
+  it('tries the next checked address when the first does not answer', async () => {
+    const found = await lookup('localhost', { all: true })
+    if (!found.some((a) => a.family === 4) || !found.some((a) => a.family === 6)) return // one address only: nothing to try next
+    for (const host of ['127.0.0.1', '::1']) {
+      const server = createServer((_req, res) => res.end(`ok from ${host}`))
+      servers.push(server)
+      await new Promise<void>((r) => server.listen(0, host, r))
+      const port = (server.address() as AddressInfo).port
+      const answer = await safeFetch(new Request(`http://localhost:${port}/`), { allowLocal: true })
+      expect(await answer.text()).toBe(`ok from ${host}`)
+    }
   })
 
   it('does not follow a redirect', async () => {
