@@ -4,7 +4,7 @@ A spending wallet for AI agents. A small program on your computer holds the wall
 
 The name comes from lockout/tagout, the safety practice of making a machine safe before anyone puts their hands in it. Tagout does the same for a wallet before you hand it to an agent.
 
-> **Status: early pre-release (alpha). Not audited.** Started in December 2026. Nobody outside the project has reviewed the code. It has been run on a local copy of the Base Sepolia test network and on the live test network, with a script standing in for the phone wallet. It has not been used with a phone as the vault or with real money. Use test-network funds, or an amount you can afford to lose. See [Disclaimer](#disclaimer).
+> **Status: alpha. Not audited.** Nobody outside the project has reviewed the code. Use test-network funds, or an amount you can afford to lose. What has been tested is in [TESTNET.md](TESTNET.md), what is still open is under [Not done yet](#not-done-yet), and the terms are in the [Disclaimer](#disclaimer).
 
 ## The problem
 
