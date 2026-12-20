@@ -34,17 +34,21 @@ const HELP = `tagout: a spending wallet for AI agents
   tagout mcp       run as a tool server for an agent (Claude Code, Cursor); holds no key
   tagout trial on|off     try the wallet for 7 days with limits logged, not enforced (max $1 per payment)
   tagout alert <url>|off  send a note to your phone (an ntfy topic) when a payment is held
+  tagout limits           show the limits; change them with the three limit options below
 
-  trial and alert need the passphrase, and take effect when the signer is next started.
+  trial, alert and limits need the passphrase, and take effect when the signer is next started.
 
 Options
   --dir <folder>          where the wallet lives (default: ~/.tagout)
   --passphrase-stdin      read the passphrase from standard input, not the terminal
+  init and limits:
+  --small-payment <usd>   largest payment that passes on its own (default 1)
+  --new-seller <usd>      the same, for the first payment to a seller never paid before
+                          (default: the same as --small-payment; 0 holds every first payment)
+  --daily-total <usd>     most that passes on its own in 24 hours (default 5)
   init only:
   --vault <address>       your own wallet (on your phone) that approves big payments
   --chain <name>          base-sepolia (default, test network) or base
-  --small-payment <usd>   largest payment that passes on its own (default 1)
-  --daily-total <usd>     most that passes on its own in 24 hours (default 5)
   --rpc <url>             where to read the chain (default on the test network: its public
                           endpoint; on base you must name one)
   --alert-url <url>       an ntfy topic to notify when a payment is held (default: none)
@@ -67,6 +71,7 @@ type Flags = {
   chain?: string
   'passphrase-stdin'?: boolean
   'small-payment'?: string
+  'new-seller'?: string
   'daily-total'?: string
   rpc?: string
   'alert-url'?: string
@@ -87,6 +92,45 @@ function paths(flags: Flags) {
 }
 
 const usd = (units: bigint | string) => `$${formatUnits(BigInt(units), USDC_DECIMALS)}`
+
+// The limits after applying the options given on the command line. A
+// new-seller limit that was not named follows the small-payment limit down,
+// so lowering one never leaves the other above it.
+function withLimitFlags(limits: Limits, flags: Flags): Limits {
+  const dollars = (text: string, what: string) => {
+    if (!/^\d+(\.\d{1,6})?$/.test(text)) throw new Error(`${what} must be an amount in dollars, such as 0.25`)
+    return parseUnits(text, USDC_DECIMALS)
+  }
+  const next = { ...limits }
+  if (flags['small-payment'] !== undefined) next.smallPayment = dollars(flags['small-payment'], '--small-payment')
+  if (flags['daily-total'] !== undefined) next.dailyTotal = dollars(flags['daily-total'], '--daily-total')
+  if (flags['new-seller'] !== undefined) next.newPayee = dollars(flags['new-seller'], '--new-seller')
+  else if (next.newPayee > next.smallPayment) next.newPayee = next.smallPayment
+  return next
+}
+
+// The limits in words, for `init` and `limits`.
+function limitLines(l: Limits): string {
+  const newSeller =
+    l.newPayee === 0n
+      ? 'every first payment to a seller never paid before waits for you'
+      : l.newPayee === l.smallPayment
+        ? 'the same for a seller never paid before'
+        : `${usd(l.newPayee)} for the first payment to a seller never paid before`
+  const jump =
+    l.priceJumpFactor === 0n
+      ? 'price jumps are not checked'
+      : `a seller paid ${l.priceMemoryMin} time(s) or more that asks over ${l.priceJumpFactor}x its usual price` +
+        (l.priceJumpFloor > 0n ? `, and over ${usd(l.priceJumpFloor)},` : '') +
+        ' waits for you'
+  return [
+    `${usd(l.smallPayment)} per payment and ${usd(l.dailyTotal)} per 24 hours pass on their own;`,
+    `${newSeller};`,
+    `${jump};`,
+    `nothing is signed that stays valid longer than ${l.maxValiditySeconds} seconds;`,
+    'anything held waits for a top-up from the vault',
+  ].join('\n            ')
+}
 
 // Read one line from standard input (for --passphrase-stdin).
 function lineFromStdin(): Promise<string> {
@@ -178,11 +222,7 @@ async function init(flags: Flags): Promise<void> {
   if (!isAddress(vaultText)) throw new Error('that vault address is not valid')
   const vault: Address = getAddress(vaultText)
 
-  const limits: Limits = {
-    ...DEFAULT_LIMITS,
-    ...(flags['small-payment'] ? { smallPayment: parseUnits(flags['small-payment'], USDC_DECIMALS) } : {}),
-    ...(flags['daily-total'] ? { dailyTotal: parseUnits(flags['daily-total'], USDC_DECIMALS) } : {}),
-  }
+  const limits = withLimitFlags(DEFAULT_LIMITS, flags)
   const settings: Settings = {
     chainId: chain.id,
     vault,
@@ -203,8 +243,7 @@ async function init(flags: Flags): Promise<void> {
   network   ${chain.label}
   vault     ${vault}
   reads     ${settings.rpcUrl}
-  limits    ${usd(limits.smallPayment)} per payment and ${usd(limits.dailyTotal)} per 24 hours pass on their own;
-            anything larger waits for a top-up from the vault
+  limits    ${limitLines(limits)}
 
 Do this now: save the address above as a contact in your phone wallet.
 Later, send top-ups only to that saved contact, never to an address copied from this computer.
@@ -318,6 +357,23 @@ async function alert(flags: Flags, choice: string | undefined): Promise<void> {
   console.log(`A note will be sent to ${next.alertUrl} when a payment is held.
 It carries the payee and the price, so whoever runs that server can see them. It never carries the amount that approves.
 Restart the signer for this to take effect.`)
+}
+
+// Show the sealed limits, or change them. Showing needs the passphrase too:
+// the limits are encrypted with the key, and the running signer does not tell
+// callers what they are.
+async function limits(flags: Flags): Promise<void> {
+  const changing = flags['small-payment'] !== undefined || flags['new-seller'] !== undefined || flags['daily-total'] !== undefined
+  if (!changing) {
+    // Only looking: open the file and write nothing.
+    const p = paths(flags)
+    if (!existsSync(p.keystore)) throw new Error(`no wallet at ${p.keystore}; run: tagout init`)
+    const passphrase = flags['passphrase-stdin'] ? await lineFromStdin() : await askHidden('Passphrase: ')
+    return console.log(`  limits    ${limitLines(unseal(loadKeystore(p.keystore), passphrase).settings.limits)}`)
+  }
+  const next = await reseal(flags, (s) => ({ ...s, limits: withLimitFlags(s.limits, flags) }))
+  console.log(`  limits    ${limitLines(next.limits)}`)
+  console.log('\nChanged. Restart the signer for this to take effect.')
 }
 
 function describe(e: Entry): string {
@@ -437,6 +493,7 @@ async function main(): Promise<void> {
       chain: { type: 'string' },
       'passphrase-stdin': { type: 'boolean' },
       'small-payment': { type: 'string' },
+      'new-seller': { type: 'string' },
       'daily-total': { type: 'string' },
       rpc: { type: 'string' },
       'alert-url': { type: 'string' },
@@ -457,6 +514,7 @@ async function main(): Promise<void> {
   if (command === 'mcp') return mcp(flags)
   if (command === 'trial') return trial(flags, positionals[1])
   if (command === 'alert') return alert(flags, positionals[1])
+  if (command === 'limits') return limits(flags)
   throw new Error(`unknown command "${command}"; run: tagout --help`)
 }
 

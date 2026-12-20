@@ -203,6 +203,22 @@ describe('approving a held payment by funding it', () => {
     t.watcher.stop()
   })
 
+  it('a price the owner approved for a payee is not held as a jump the next time', async () => {
+    const t = setup()
+    expect((await t.ask(0.02)).status).toBe('signed')
+    const h = await t.hold(0.9) // 45 times the usual price
+    await t.watcher.tick()
+    t.topUp(h.approve)
+    await t.watcher.tick()
+    expect(await t.ask(0.9)).toMatchObject({ status: 'signed', funded: true })
+
+    // A higher price than the one approved is still a jump; the approved
+    // price itself now passes on its own.
+    expect(await t.ask(0.95)).toMatchObject({ status: 'held', reasons: ['more than 5x what this payee usually charges'] })
+    expect(await t.ask(0.9)).toMatchObject({ status: 'signed', funded: false })
+    t.watcher.stop()
+  })
+
   it('stops reading the chain when nothing is waiting', async () => {
     const t = setup()
     const h = await t.hold(25)

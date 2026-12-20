@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 450" width="960" height="450" role="img" aria-labelledby="t d">
+  <title id="t">The checks every request walks, inside the signer</title>
+  <desc id="d">Every signing request passes seven checks in order: is it a USDC payment on the owner's chain; does it expire within ten minutes; is the seller new, which has its own limit; is it within the per-payment limit; is it within the daily total; is the price far above what this seller usually charges; does the wallet's balance cover it. A request that fails either of the first two is refused. One that fails any other is held for the owner. One that passes all seven is signed and written to the journal. Three examples play: two cents to a known seller is signed; ninety cents to a seller that charged two cents before is held; a token approval is refused.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e2e8f0; }
+    .dim { fill: #94a3b8; }
+    .faint { fill: #64748b; }
+    .gate { fill: #1e293b; stroke: #334155; stroke-width: 1.5; }
+    .anim { opacity: 0; animation-duration: 18s; animation-iteration-count: infinite; animation-fill-mode: both; }
+    .show { animation-name: show; }
+    .lit { animation-name: lit; }
+    .stop { animation-name: stop; }
+    .long { animation-name: long; }
+    .runAll { animation-name: runAll; animation-timing-function: linear; }
+    .run5 { animation-name: run5; animation-timing-function: linear; }
+    .run0 { animation-name: run0; animation-timing-function: linear; }
+    .ok { fill: rgba(34,197,94,0.16); stroke: #22c55e; stroke-width: 2; }
+    .wait { fill: rgba(245,158,11,0.2); stroke: #f59e0b; stroke-width: 2.5; }
+    .no { fill: rgba(239,68,68,0.2); stroke: #ef4444; stroke-width: 2.5; }
+    @keyframes show { 0% {opacity:0} 2%, 30% {opacity:1} 32%, 100% {opacity:0} }
+    @keyframes lit { 0% {opacity:0} 1.5%, 11% {opacity:1} 13%, 100% {opacity:0} }
+    @keyframes stop { 0% {opacity:0} 1.5%, 14% {opacity:1} 16%, 100% {opacity:0} }
+    @keyframes long { 0% {opacity:0} 1.5%, 27% {opacity:1} 29%, 100% {opacity:0} }
+    .k1 { animation-name: k1; } .k2 { animation-name: k2; } .k3 { animation-name: k3; } .k4 { animation-name: k4; }
+    @keyframes k1 { 0% {opacity:0} 1.5%, 25% {opacity:1} 27%, 100% {opacity:0} }
+    @keyframes k2 { 0% {opacity:0} 1.5%, 22.5% {opacity:1} 24.5%, 100% {opacity:0} }
+    @keyframes k3 { 0% {opacity:0} 1.5%, 20% {opacity:1} 22%, 100% {opacity:0} }
+    @keyframes k4 { 0% {opacity:0} 1.5%, 17% {opacity:1} 19%, 100% {opacity:0} }
+    @keyframes runAll { 0% {opacity:0; transform:translate(0,0)} 1% {opacity:1; transform:translate(0,0)} 19% {opacity:1; transform:translate(880px,0)} 21%, 100% {opacity:0; transform:translate(880px,0)} }
+    @keyframes run5 { 0% {opacity:0; transform:translate(0,0)} 1% {opacity:1; transform:translate(0,0)} 15.3%, 28% {opacity:1; transform:translate(696px,0)} 30%, 100% {opacity:0; transform:translate(696px,0)} }
+    @keyframes run0 { 0% {opacity:0; transform:translate(0,0)} 1% {opacity:1; transform:translate(0,0)} 3%, 28% {opacity:1; transform:translate(56px,0)} 30%, 100% {opacity:0; transform:translate(56px,0)} }
+    .still { display: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .anim { display: none; animation: none; }
+      .still { display: inline; }
+    }
+  </style>
+
+  <rect x="1" y="1" width="958" height="448" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>
+  <text x="40" y="48" font-size="16" font-weight="600">Every request walks the same checks, inside the signer</text>
+
+  <!-- the request being judged -->
+  <rect x="40" y="66" width="880" height="42" rx="10" fill="#111827" stroke="#1e293b"/>
+  <text x="58" y="92" font-size="11.5" letter-spacing="1.2" class="faint">REQUEST</text>
+  <g font-size="14.5">
+    <text class="anim show" x="132" y="92.500" style="animation-delay:0s">pay $0.02 to a seller you have paid before</text>
+    <text class="anim show" x="132" y="92.500" style="animation-delay:6s">pay $0.90 to a seller that charged $0.02 last time</text>
+    <text class="anim show" x="132" y="92.500" style="animation-delay:12s">sign a token approval (a permit), which is not a payment</text>
+    <text class="still dim" x="132" y="92.500">a payment, or anything else a caller asks the wallet to sign</text>
+  </g>
+
+  <!-- the track and the seven checks -->
+  <path d="M40 136 H920" stroke="#334155" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>
+  <g>
+    <rect class="gate" x="40" y="156" width="112" height="84" rx="10"/>
+    <rect class="gate" x="168" y="156" width="112" height="84" rx="10"/>
+    <rect class="gate" x="296" y="156" width="112" height="84" rx="10"/>
+    <rect class="gate" x="424" y="156" width="112" height="84" rx="10"/>
+    <rect class="gate" x="552" y="156" width="112" height="84" rx="10"/>
+    <rect class="gate" x="680" y="156" width="112" height="84" rx="10"/>
+    <rect class="gate" x="808" y="156" width="112" height="84" rx="10"/>
+  </g>
+
+  <!-- request 1: passes all seven -->
+  <rect class="anim long ok" x="40" y="156" width="112" height="84" rx="10" style="animation-delay:0.41s"/>
+  <rect class="anim k1 ok" x="168" y="156" width="112" height="84" rx="10" style="animation-delay:0.88s"/>
+  <rect class="anim k2 ok" x="296" y="156" width="112" height="84" rx="10" style="animation-delay:1.35s"/>
+  <rect class="anim k3 ok" x="424" y="156" width="112" height="84" rx="10" style="animation-delay:1.82s"/>
+  <rect class="anim k4 ok" x="552" y="156" width="112" height="84" rx="10" style="animation-delay:2.29s"/>
+  <rect class="anim stop ok" x="680" y="156" width="112" height="84" rx="10" style="animation-delay:2.76s"/>
+  <rect class="anim lit ok" x="808" y="156" width="112" height="84" rx="10" style="animation-delay:3.23s"/>
+  <!-- request 2: stopped at the price check -->
+  <rect class="anim long ok" x="40" y="156" width="112" height="84" rx="10" style="animation-delay:6.41s"/>
+  <rect class="anim k1 ok" x="168" y="156" width="112" height="84" rx="10" style="animation-delay:6.88s"/>
+  <rect class="anim k2 ok" x="296" y="156" width="112" height="84" rx="10" style="animation-delay:7.35s"/>
+  <rect class="anim k3 ok" x="424" y="156" width="112" height="84" rx="10" style="animation-delay:7.82s"/>
+  <rect class="anim k4 ok" x="552" y="156" width="112" height="84" rx="10" style="animation-delay:8.29s"/>
+  <rect class="anim stop wait" x="680" y="156" width="112" height="84" rx="10" style="animation-delay:8.76s"/>
+  <!-- request 3: stopped at the first check -->
+  <rect class="anim long no" x="40" y="156" width="112" height="84" rx="10" style="animation-delay:12.41s"/>
+
+  <g text-anchor="middle">
+    <g font-size="13.5" font-weight="600">
+      <text x="96" y="192">A payment?</text>
+      <text x="224" y="192">Short-lived?</text>
+      <text x="352" y="192">New seller?</text>
+      <text x="480" y="192">Size</text>
+      <text x="608" y="192">Daily total</text>
+      <text x="736" y="192">Price jump?</text>
+      <text x="864" y="192">Balance</text>
+    </g>
+    <g font-size="11.5" class="dim">
+      <text x="96" y="214">USDC, your chain</text>
+      <text x="224" y="214">10 min at most</text>
+      <text x="352" y="214">has its own limit</text>
+      <text x="480" y="214">up to $1</text>
+      <text x="608" y="214">up to $5 in 24 h</text>
+      <text x="736" y="214">over 5× its usual</text>
+      <text x="864" y="214">wallet covers it</text>
+    </g>
+  </g>
+
+  <circle class="anim runAll" cx="40" cy="136" r="7" fill="#38bdf8" style="animation-delay:0.2s"/>
+  <circle class="anim run5" cx="40" cy="136" r="7" fill="#38bdf8" style="animation-delay:6.2s"/>
+  <circle class="anim run0" cx="40" cy="136" r="7" fill="#38bdf8" style="animation-delay:12.2s"/>
+
+  <!-- where a failed check leads -->
+  <path d="M40 256 H280" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/>
+  <path d="M296 256 H920" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/>
+  <path d="M160 256 V278" stroke="#ef4444" stroke-width="2"/><path d="M160 286 l-5 -9 h10 z" fill="#ef4444"/>
+  <path d="M488 256 V278" stroke="#f59e0b" stroke-width="2"/><path d="M488 286 l-5 -9 h10 z" fill="#f59e0b"/>
+
+  <rect x="40" y="288" width="240" height="64" rx="10" fill="#1e293b" stroke="#7f1d1d" stroke-width="1.5"/>
+  <text x="160" y="314" text-anchor="middle" font-size="14" font-weight="700" style="fill:#f87171">REFUSED</text>
+  <text x="160" y="335" text-anchor="middle" font-size="12" class="dim">no approval can fix it</text>
+
+  <rect x="296" y="288" width="384" height="64" rx="10" fill="#1e293b" stroke="#78350f" stroke-width="1.5"/>
+  <text x="488" y="314" text-anchor="middle" font-size="14" font-weight="700" style="fill:#fbbf24">HELD</text>
+  <text x="488" y="335" text-anchor="middle" font-size="12" class="dim">waits for the exact top-up from your vault</text>
+
+  <rect x="696" y="288" width="224" height="64" rx="10" fill="#1e293b" stroke="#14532d" stroke-width="1.5"/>
+  <text x="808" y="314" text-anchor="middle" font-size="14" font-weight="700" style="fill:#4ade80">SIGNED</text>
+  <text x="808" y="335" text-anchor="middle" font-size="12" class="dim">passed all seven; in the journal</text>
+
+  <rect class="anim lit ok" x="696" y="288" width="224" height="64" rx="10" style="animation-delay:3.5s"/>
+  <rect class="anim stop wait" x="296" y="288" width="384" height="64" rx="10" style="animation-delay:9s"/>
+  <rect class="anim long no" x="40" y="288" width="240" height="64" rx="10" style="animation-delay:12.7s"/>
+
+  <!-- captions -->
+  <path d="M40 376 H920" stroke="#1e293b" stroke-width="1.5"/>
+  <g font-size="15" text-anchor="middle">
+    <text class="anim show" x="480" y="414" style="animation-delay:0s">Inside every limit: signed, and written to the journal.</text>
+    <text class="anim show" x="480" y="414" style="animation-delay:6s">45 times this seller's usual price: held. You decide, from your vault.</text>
+    <text class="anim show" x="480" y="414" style="animation-delay:12s">Not a payment: refused. This wallet signs nothing else.</text>
+    <text class="still" x="480" y="414" font-size="13.5">Fails one of the first two: refused. Fails any other: held for you. Passes all seven: signed and logged.</text>
+  </g>
+</svg>

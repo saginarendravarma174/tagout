@@ -188,6 +188,72 @@ describe('the command-line tool', () => {
     expect(await ask(join(dir, 'signer.sock'), { method: 'sign', params: mainnet })).toEqual({ status: 'refused' })
   })
 
+  it('holds the first payment to a new seller above the limit set at init', async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'tg-')), 'w')
+    const made = await run(['init', '--dir', dir, '--vault', OTHER, '--rpc', chain.url, '--new-seller', '0.1', '--passphrase-stdin'], PASS + '\n')
+    expect(made.code).toBe(0)
+    expect(made.out).toContain('$0.1 for the first payment to a seller never paid before')
+    const address = /address\s+(0x[0-9a-fA-F]{40})/.exec(made.out)?.[1] as Address
+    await startSigner(dir)
+    const socket = join(dir, 'signer.sock')
+    const now = Math.floor(Date.now() / 1000)
+    const asks = (dollars: number) => ask(socket, { method: 'sign', params: paymentRequest(address, { value: usd(dollars).toString(), validBefore: String(now + 300) }) })
+
+    expect(await asks(0.5)).toEqual({ status: 'held', hold: 0 })
+    expect((await asks(0.05)).status).toBe('signed')
+    const holds = await run(['holds', '--dir', dir])
+    expect(holds.out).toMatch(/#0 {2}\$0\.5 to 0x1111/)
+    const journal = await run(['journal', '--dir', dir])
+    expect(journal.out).toMatch(/held\s+\$0\.5 to 0x1111.*above the limit for a payee never paid before/)
+  })
+
+  it('shows the sealed limits and changes them only with the passphrase', async () => {
+    const { dir } = await freshWallet()
+    const file = join(dir, 'wallet.keystore.json')
+    const before = readFileSync(file, 'utf8')
+
+    const shown = await run(['limits', '--dir', dir, '--passphrase-stdin'], PASS + '\n')
+    expect(shown.code).toBe(0)
+    expect(shown.out).toContain('$1 per payment and $5 per 24 hours pass on their own')
+    expect(shown.out).toContain('the same for a seller never paid before')
+    expect(shown.out).toContain('asks over 5x its usual price, and over $0.1, waits for you')
+    expect(shown.out).not.toContain('Changed')
+    expect(readFileSync(file, 'utf8')).toBe(before) // looking writes nothing
+
+    const wrong = await run(['limits', '--dir', dir, '--new-seller', '0.25', '--passphrase-stdin'], 'wrong horse battery\n')
+    expect(wrong.code).toBe(1)
+    expect(wrong.err).toMatch(/wrong passphrase/)
+    expect(readFileSync(file, 'utf8')).toBe(before)
+
+    const changed = await run(['limits', '--dir', dir, '--new-seller', '0.25', '--daily-total', '3', '--passphrase-stdin'], PASS + '\n')
+    expect(changed.code).toBe(0)
+    expect(changed.out).toContain('$1 per payment and $3 per 24 hours pass on their own')
+    expect(changed.out).toContain('$0.25 for the first payment to a seller never paid before')
+    expect(changed.out).toContain('Restart the signer')
+    expect(readFileSync(file, 'utf8')).not.toMatch(/newPayee|250000/) // still nothing readable in the file
+
+    // Lowering the small-payment limit takes an unnamed new-seller limit down with it.
+    const lowered = await run(['limits', '--dir', dir, '--small-payment', '0.2', '--passphrase-stdin'], PASS + '\n')
+    expect(lowered.out).toContain('$0.2 per payment')
+    expect(lowered.out).toContain('the same for a seller never paid before')
+
+    // A new-seller limit above the small-payment limit, or a value that is not an amount, changes nothing.
+    const kept = readFileSync(file, 'utf8')
+    const above = await run(['limits', '--dir', dir, '--new-seller', '2', '--passphrase-stdin'], PASS + '\n')
+    expect(above.err).toMatch(/new-seller limit cannot exceed/)
+    const junk = await run(['limits', '--dir', dir, '--new-seller', '-1', '--passphrase-stdin'], PASS + '\n')
+    expect(junk.code).toBe(1)
+    expect(readFileSync(file, 'utf8')).toBe(kept)
+
+    // The running signer uses what was sealed: every first payment now waits.
+    await run(['limits', '--dir', dir, '--new-seller', '0', '--passphrase-stdin'], PASS + '\n')
+    const { address } = { address: JSON.parse(readFileSync(file, 'utf8')).address as Address }
+    await startSigner(dir)
+    const now = Math.floor(Date.now() / 1000)
+    const tiny = paymentRequest(address, { value: '1', validBefore: String(now + 300) })
+    expect(await ask(join(dir, 'signer.sock'), { method: 'sign', params: tiny })).toEqual({ status: 'held', hold: 0 })
+  })
+
   it('will not start with the wrong passphrase', async () => {
     const { dir } = await freshWallet()
     await expect(startSigner(dir, 'wrong horse battery')).rejects.toThrow(/wrong passphrase/)

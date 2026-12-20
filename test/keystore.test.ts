@@ -3,7 +3,7 @@ import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { describe, expect, it } from 'vitest'
 import { loadKeystore, saveNewKeystore, seal, unseal, type Keystore } from '../src/keystore.ts'
 import { DEFAULT_LIMITS } from '../src/policy.ts'
-import type { Settings } from '../src/settings.ts'
+import { fromStored, toStored, type Settings } from '../src/settings.ts'
 import { OTHER, SELLER, USDC, tempFile, usd } from './helpers.ts'
 
 const FAST = 2 ** 12 // a small scrypt setting so tests run quickly
@@ -83,6 +83,26 @@ describe('settings', () => {
     expect(bad({ vault: '0x0000000000000000000000000000000000000000' })).toThrow(/vault/)
     expect(bad({ limits: { ...DEFAULT_LIMITS, maxValiditySeconds: 86_400 } })).toThrow(/validity/)
     expect(bad({ limits: { ...DEFAULT_LIMITS, smallPayment: usd(10), dailyTotal: usd(5) } })).toThrow(/daily total/)
+    expect(bad({ limits: { ...DEFAULT_LIMITS, newPayee: usd(2) } })).toThrow(/new-seller limit cannot exceed/)
+    expect(bad({ limits: { ...DEFAULT_LIMITS, newPayee: -1n } })).toThrow(/negative/)
+    expect(bad({ limits: { ...DEFAULT_LIMITS, priceJumpFloor: -1n } })).toThrow(/negative/)
+    expect(bad({ limits: { ...DEFAULT_LIMITS, newPayee: 0n } })).not.toThrow()
+  })
+
+  it('seals the new-payee limit and the price floor with everything else', () => {
+    const chosen: Settings = { ...settings, limits: { ...DEFAULT_LIMITS, newPayee: usd(0.1), priceJumpFloor: usd(0.25) } }
+    const store = seal({ privateKey: key, settings: chosen }, PASS, FAST)
+    expect(unseal(store, PASS).settings.limits).toEqual(chosen.limits)
+  })
+
+  it('a wallet made before those two settings existed keeps behaving as it did', () => {
+    const old = toStored({ ...settings, limits: { ...DEFAULT_LIMITS, smallPayment: usd(0.5), priceMemoryMin: 3 } }) as { limits: Record<string, unknown> }
+    delete old.limits.newPayee
+    delete old.limits.priceJumpFloor
+    const limits = fromStored(old).limits
+    expect(limits.newPayee).toBe(usd(0.5)) // the same as its small-payment limit
+    expect(limits.priceJumpFloor).toBe(0n) // no floor
+    expect(limits.priceMemoryMin).toBe(3) // the memory it was made with
   })
 
   it('reads the chain over https only, except from this machine', () => {

@@ -70,6 +70,33 @@ describe('the signer, end to end', () => {
     expect(r.status).toBe('held')
   })
 
+  it('holds a payee that was paid two cents once and now asks ninety, also after a restart', async () => {
+    const path = tempFile('bait.journal.jsonl')
+    const key = generatePrivateKey()
+    const first = new Signer({ privateKey: key, journal: new Journal(path), limits: DEFAULT_LIMITS, chainId: USDC.chainId, now: () => NOW })
+    expect((await first.handle(paymentRequest(first.address, { value: usd(0.02).toString() }))).status).toBe('signed')
+    const jump = await first.handle(paymentRequest(first.address, { value: usd(0.9).toString() }))
+    expect(jump).toMatchObject({ status: 'held', reasons: ['more than 5x what this payee usually charges'] })
+
+    // The memory is the journal, so a fresh process decides the same way.
+    const second = new Signer({ privateKey: key, journal: new Journal(path), limits: DEFAULT_LIMITS, chainId: USDC.chainId, now: () => NOW })
+    expect((await second.handle(paymentRequest(second.address, { value: usd(0.9).toString() }))).status).toBe('held')
+    // A different payee has no history, and the owner kept $1 for a new payee.
+    const other = paymentRequest(second.address, { value: usd(0.9).toString(), to: '0x3333333333333333333333333333333333333333' })
+    expect((await second.handle(other)).status).toBe('signed')
+  })
+
+  it('holds the first payment to a new payee above the new-payee limit the owner set', async () => {
+    const journal = new Journal(tempFile('new.journal.jsonl'))
+    const limits = { ...DEFAULT_LIMITS, newPayee: usd(0.1) }
+    const signer = new Signer({ privateKey: generatePrivateKey(), journal, limits, chainId: USDC.chainId, now: () => NOW })
+    const first = await signer.handle(paymentRequest(signer.address, { value: usd(0.5).toString() }))
+    expect(first).toMatchObject({ status: 'held', reasons: ['above the limit for a payee never paid before'] })
+    expect((await signer.handle(paymentRequest(signer.address, { value: usd(0.1).toString() }))).status).toBe('signed')
+    // Now it has been paid once: fifty cents is neither a first payment nor a jump.
+    expect((await signer.handle(paymentRequest(signer.address, { value: usd(0.5).toString() }))).status).toBe('signed')
+  })
+
   it('signs a held payment after it is funded, once only', async () => {
     const { signer } = setup()
     const big = () => paymentRequest(signer.address, { value: usd(25).toString() })

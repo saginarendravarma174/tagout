@@ -47,8 +47,11 @@ export function checkSettings(s: Settings): void {
   if (s.alertUrl !== '') checkUrl(s.alertUrl, 'the alert address')
   if (!Number.isInteger(s.trialUntil) || s.trialUntil < 0) throw new Error('the trial end time is not valid')
   const l = s.limits
-  if (l.smallPayment < 0n || l.dailyTotal < 0n || l.priceJumpFactor < 0n) throw new Error('limits cannot be negative')
+  if (l.smallPayment < 0n || l.newPayee < 0n || l.dailyTotal < 0n || l.priceJumpFactor < 0n || l.priceJumpFloor < 0n) {
+    throw new Error('limits cannot be negative')
+  }
   if (l.smallPayment > l.dailyTotal) throw new Error('the small-payment limit cannot exceed the daily total')
+  if (l.newPayee > l.smallPayment) throw new Error('the new-seller limit cannot exceed the small-payment limit')
   if (!Number.isInteger(l.maxValiditySeconds) || l.maxValiditySeconds < 1 || l.maxValiditySeconds > 3600) {
     throw new Error('the validity limit must be between 1 second and 1 hour')
   }
@@ -65,10 +68,12 @@ export function toStored(s: Settings): Record<string, unknown> {
     alertUrl: s.alertUrl,
     limits: {
       smallPayment: s.limits.smallPayment.toString(),
+      newPayee: s.limits.newPayee.toString(),
       dailyTotal: s.limits.dailyTotal.toString(),
       maxValiditySeconds: s.limits.maxValiditySeconds,
       priceJumpFactor: s.limits.priceJumpFactor.toString(),
       priceMemoryMin: s.limits.priceMemoryMin,
+      priceJumpFloor: s.limits.priceJumpFloor.toString(),
     },
   }
 }
@@ -89,12 +94,18 @@ export function fromStored(x: unknown): Settings {
     rpcUrl: typeof o.rpcUrl === 'string' ? o.rpcUrl : (DEFAULT_RPC[Number(o.chainId)] ?? ''),
     trialUntil: typeof o.trialUntil === 'number' ? o.trialUntil : 0,
     alertUrl: typeof o.alertUrl === 'string' ? o.alertUrl : '',
+    // A wallet made before the new-payee limit and the price floor existed
+    // behaves exactly as it did: the same limit for a new payee as for any
+    // other, no floor, and the memory setting it was made with. Its owner
+    // changes that with `tagout limits`.
     limits: {
       smallPayment: BigInt(o.limits.smallPayment ?? -1),
+      newPayee: BigInt(o.limits.newPayee ?? o.limits.smallPayment ?? -1),
       dailyTotal: BigInt(o.limits.dailyTotal ?? -1),
       maxValiditySeconds: Number(o.limits.maxValiditySeconds),
       priceJumpFactor: BigInt(o.limits.priceJumpFactor ?? -1),
       priceMemoryMin: Number(o.limits.priceMemoryMin),
+      priceJumpFloor: BigInt(o.limits.priceJumpFloor ?? 0),
     },
   }
   checkSettings(settings)

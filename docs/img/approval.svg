@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-labelledby="t d">
+  <title id="t">Approving a held payment by funding it</title>
+  <desc id="d">A held payment has its own approval amount: the price plus a random fraction of a cent, here 40.000137 USDC. Three transfers reach the spending wallet. A transfer of 40.000000 from the vault approves nothing, because it is not the hold's amount. A transfer of 40.000137 from another address approves nothing, because it is not from the vault. A transfer of exactly 40.000137 from the vault approves the hold: that seller, that amount, once.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e2e8f0; }
+    .mono, .mono text, .mono tspan { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .dim { fill: #94a3b8; }
+    .faint { fill: #64748b; }
+    .anim { animation-duration: 15s; animation-iteration-count: infinite; animation-timing-function: ease-in-out; }
+    .chip { opacity: 0; }
+    .c1 { animation-name: c1; } .c2 { animation-name: c2; } .c3 { animation-name: c3; }
+    @keyframes c1 { 0% {opacity:0; transform:translate(0,0)} 2% {opacity:1; transform:translate(0,0)} 13% {opacity:1; transform:translate(0,104px)} 15.5%, 100% {opacity:0; transform:translate(0,104px)} }
+    @keyframes c2 { 0%, 33% {opacity:0; transform:translate(0,0)} 35% {opacity:1; transform:translate(0,0)} 46% {opacity:1; transform:translate(0,104px)} 48.5%, 100% {opacity:0; transform:translate(0,104px)} }
+    @keyframes c3 { 0%, 66% {opacity:0; transform:translate(0,0)} 68% {opacity:1; transform:translate(0,0)} 79% {opacity:1; transform:translate(0,104px)} 81.5%, 100% {opacity:0; transform:translate(0,104px)} }
+    .flash { opacity: 0; }
+    .f1 { animation-name: f1; } .f2 { animation-name: f2; } .f3 { animation-name: f3; }
+    @keyframes f1 { 0%, 14% {opacity:0} 15.5%, 30% {opacity:1} 32%, 100% {opacity:0} }
+    @keyframes f2 { 0%, 47% {opacity:0} 48.5%, 63% {opacity:1} 65%, 100% {opacity:0} }
+    @keyframes f3 { 0%, 80% {opacity:0} 81.5%, 97% {opacity:1} 99%, 100% {opacity:0} }
+    .row { opacity: 0.28; }
+    .r1 { animation-name: r1; } .r2 { animation-name: r2; } .r3 { animation-name: r3; }
+    @keyframes r1 { 0%, 14% {opacity:0.28} 15.5%, 97% {opacity:1} 99%, 100% {opacity:0.28} }
+    @keyframes r2 { 0%, 47% {opacity:0.28} 48.5%, 97% {opacity:1} 99%, 100% {opacity:0.28} }
+    @keyframes r3 { 0%, 80% {opacity:0.28} 81.5%, 97% {opacity:1} 99%, 100% {opacity:0.28} }
+    @media (prefers-reduced-motion: reduce) {
+      .anim { animation: none; }
+      .chip, .flash { display: none; }
+      .row { opacity: 1; }
+    }
+  </style>
+
+  <rect x="1" y="1" width="958" height="438" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>
+  <text x="40" y="48" font-size="16" font-weight="600">A held payment is approved by funding it, and only by the exact amount</text>
+
+  <!-- what the owner sees -->
+  <rect x="40" y="70" width="500" height="142" rx="10" fill="#020617" stroke="#334155"/>
+  <circle cx="58" cy="88" r="4.5" fill="#475569"/><circle cx="74" cy="88" r="4.5" fill="#475569"/><circle cx="90" cy="88" r="4.5" fill="#475569"/>
+  <g font-size="12.5" class="mono">
+    <text x="58" y="118"><tspan class="faint">$</tspan> tagout holds</text>
+    <text x="58" y="140">#12</text>
+    <text x="96" y="140">$40 to 0x9f…c21</text>
+    <text x="96" y="160" class="dim">NEW payee, never paid before</text>
+    <text x="96" y="180">to approve: send exactly <tspan style="fill:#fbbf24" font-weight="700">40.000137</tspan> USDC from your vault</text>
+    <text x="96" y="200" class="dim">expires in 58 min; to decline, do nothing</text>
+  </g>
+
+  <!-- three transfers and what each does -->
+  <g font-size="13.5">
+    <g class="anim row r1">
+      <rect x="40" y="232" width="500" height="44" rx="10" fill="#1e293b" stroke="#334155"/>
+      <path d="M58 248 l10 10 M68 248 l-10 10" stroke="#ef4444" stroke-width="2.2" stroke-linecap="round"/>
+      <text x="84" y="259"><tspan class="mono">40.000000</tspan> from your vault</text>
+      <text x="524" y="259" text-anchor="end" class="dim">not the hold's amount</text>
+    </g>
+    <g class="anim row r2">
+      <rect x="40" y="286" width="500" height="44" rx="10" fill="#1e293b" stroke="#334155"/>
+      <path d="M58 302 l10 10 M68 302 l-10 10" stroke="#ef4444" stroke-width="2.2" stroke-linecap="round"/>
+      <text x="84" y="313"><tspan class="mono">40.000137</tspan> from another address</text>
+      <text x="524" y="313" text-anchor="end" class="dim">not your vault</text>
+    </g>
+    <g class="anim row r3">
+      <rect x="40" y="340" width="500" height="44" rx="10" fill="#052e16" stroke="#22c55e"/>
+      <path d="M57 362 l4.5 4.500 l9 -10" stroke="#22c55e" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="84" y="367"><tspan class="mono">40.000137</tspan> from your vault</text>
+      <text x="524" y="367" text-anchor="end" style="fill:#86efac">approved: this seller, this amount, once</text>
+    </g>
+  </g>
+
+  <!-- the vault, the wallet, and the transfers between them -->
+  <rect x="640" y="70" width="260" height="80" rx="12" fill="#1e1b4b" stroke="#a78bfa" stroke-width="1.5"/>
+  <text x="770" y="104" text-anchor="middle" font-size="16" font-weight="600">Your vault</text>
+  <text x="770" y="126" text-anchor="middle" font-size="12.5" class="dim">the address you named at setup</text>
+
+  <path d="M770 150 V296" stroke="#475569" stroke-width="2" stroke-dasharray="5 5"/><path d="M770 304 l-6 -10 h12 z" fill="#475569"/>
+
+  <rect x="640" y="304" width="260" height="80" rx="12" fill="#1c1917" stroke="#f59e0b" stroke-width="2"/>
+  <text x="770" y="338" text-anchor="middle" font-size="16" font-weight="600" style="fill:#fbbf24">Spending wallet</text>
+  <text x="770" y="360" text-anchor="middle" font-size="12.5" class="dim">Tagout watches the chain for the top-up</text>
+
+  <g class="anim flash f1"><rect x="640" y="304" width="260" height="80" rx="12" fill="none" stroke="#ef4444" stroke-width="3"/></g>
+  <g class="anim flash f2"><rect x="640" y="304" width="260" height="80" rx="12" fill="none" stroke="#ef4444" stroke-width="3"/></g>
+  <g class="anim flash f3"><rect x="640" y="304" width="260" height="80" rx="12" fill="rgba(34,197,94,0.14)" stroke="#22c55e" stroke-width="3"/></g>
+
+  <g font-size="12.5" text-anchor="middle" class="mono">
+    <g class="anim chip c1"><rect x="670" y="160" width="200" height="30" rx="15" fill="#1e1b4b" stroke="#a78bfa"/><text x="770" y="180">40.000000 USDC</text></g>
+    <g class="anim chip c2"><rect x="670" y="160" width="200" height="30" rx="15" fill="#1e293b" stroke="#94a3b8"/><text x="770" y="180">40.000137 · stranger</text></g>
+    <g class="anim chip c3"><rect x="670" y="160" width="200" height="30" rx="15" fill="#1e1b4b" stroke="#a78bfa"/><text x="770" y="180">40.000137 USDC</text></g>
+  </g>
+
+  <text x="40" y="416" font-size="13" class="dim">The agent is told only that a payment is waiting. It never sees the amount that approves, and nothing on the computer can send it.</text>
+</svg>

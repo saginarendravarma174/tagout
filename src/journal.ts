@@ -111,11 +111,14 @@ export class Journal {
   // What the rules need to know about the past, for one payee and token.
   history(p: Payment, now: number): History {
     const pastAmountsToPayee: bigint[] = []
+    const approvedToPayee: bigint[] = []
     for (const e of this.entries) {
       if (e.kind !== 'signed' || !e.payment) continue
       const sameToken = e.payment.chainId === p.token.chainId && e.payment.token === p.token.address
-      if (sameToken && e.payment.to === p.to) pastAmountsToPayee.push(BigInt(e.payment.value))
+      if (!sameToken || e.payment.to !== p.to) continue
+      pastAmountsToPayee.push(BigInt(e.payment.value))
+      if (e.funded) approvedToPayee.push(BigInt(e.payment.value))
     }
-    return { spentLastDay: this.spentLastDay(now), pastAmountsToPayee }
+    return { spentLastDay: this.spentLastDay(now), pastAmountsToPayee, approvedToPayee }
   }
 }

@@ -1,29 +1,114 @@
-# Tagout
+<h1 align="center">Tagout</h1>
 
-A spending wallet for AI agents. A small program on your computer holds the wallet's key so the agent never does. It signs stablecoin payments within limits you set and nothing else. It keeps only a small balance. A bigger payment waits until you approve it by funding it from the wallet on your phone.
+<p align="center">
+  <b>A spending wallet for AI agents.</b><br>
+  The agent never holds the key. Small payments pass within limits you set.<br>
+  Anything bigger or unusual waits until you approve it from a second wallet the agent cannot reach.
+</p>
+
+<p align="center">
+  <a href="https://github.com/saginarendravarma174/tagout/actions/workflows/ci.yml"><img src="https://github.com/saginarendravarma174/tagout/actions/workflows/ci.yml/badge.svg" alt="Build check"></a>
+</p>
+
+<p align="center">
+  <img src="docs/img/overview.svg" width="100%" alt="An AI agent asks Tagout to pay a seller. A small payment within limits is signed and logged. A bigger one is held, and nothing on the computer can approve it. The owner sends the hold's exact amount from a vault wallet on another device, and that one payment goes through, once.">
+</p>
+
+> **Version 0.2.0. Not audited.** Nobody outside the project has reviewed the code. Keep the wallet's balance to an amount you can afford to lose. What has been tested is under [Tested](#tested), what it does not protect against is under [What it stops, and what it does not](#what-it-stops-and-what-it-does-not), and the terms are in the [Disclaimer](#disclaimer).
 
 The name comes from lockout/tagout, the safety practice of making a machine safe before anyone puts their hands in it. Tagout does the same for a wallet before you hand it to an agent.
 
-> **Version 0.1.0. Not audited.** Nobody outside the project has reviewed the code. Keep the wallet's balance to an amount you can afford to lose. What has been tested is under [Tested](#tested), what it does not protect against is under [What it stops, and what it does not](#what-it-stops-and-what-it-does-not), and the terms are in the [Disclaimer](#disclaimer).
+**Contents:** [The problem](#the-problem) · [How it works](#how-it-works) · [Try it](#try-it-test-network-no-real-money) · [Three ways to use it](#three-ways-to-use-it) · [Your limits](#your-limits) · [What it stops](#what-it-stops-and-what-it-does-not) · [Scorecard](#scorecard) · [Where it fits](#where-it-fits) · [Tested](#tested) · [Design](docs/DESIGN.md)
 
 ## The problem
 
-The common way to give a personal agent money is a private key in a `.env` file plus a payment library that pays automatically. In that setup:
+An agent that can pay can be made to pay. The money goes in a few well-worn ways:
 
-- Any program on the machine can read the key. Key-stealing malware does not need to trick the agent: a separate program (a package's install script, a helper binary, a fake tool server) reads key files directly.
-- The library pays what a server asks, up to a cap per payment. There is no running total across programs, no memory of what a seller normally charges, and nothing is shown to you.
-- Where a human approval exists, it often arrives somewhere the agent can reach, such as a link in the chat.
+- **The key is stolen.** The common setup is a private key in a `.env` file. Any program on the machine can read it: a package's install script, a helper binary, a fake tool server. The agent does not have to be tricked at all.
+- **The agent is talked into it.** A web page, an email or a tool result tells the agent to buy something, and it does.
+- **A seller asks for more.** The payment library pays what a server asks, up to a cap per payment. It keeps no running total across programs and has no memory of what a seller normally charges.
+- **The approval is within reach.** Where a human approval exists, it often arrives somewhere the agent can click, such as a link in the chat.
 
-Hosted agent wallets solve much of this for people willing to let a provider hold the key. This project is for people who hold their own.
+<p align="center">
+  <img src="docs/img/before-after.svg" width="100%" alt="Left, a private key in a .env file: a program that reads files copies the key and can sign anything, and the payment library pays what a server asks. Right, with Tagout: the same program finds only ciphertext, limits apply per payment, per day and per seller, only payments are signed, and the worst case is the small balance kept in the wallet.">
+</p>
+
+Hosted agent wallets solve much of this for people willing to let a provider hold the key. Tagout is for people who hold their own.
 
 ## How it works
 
-1. **Signer.** One local program holds the key, encrypted with your passphrase. It signs one thing: a USDC payment authorization (EIP-3009, as used by the x402 `exact` scheme) on the one chain you chose. It refuses everything else: transactions, token approvals, permits, arbitrary messages. It is reached over a Unix socket that only your user can open, and it treats every caller as untrusted.
-2. **Policy.** Before every signature it checks the payment itself: payer, payee, amount, token, chain, validity window. The rules are a per-payment limit, a running 24-hour total across every caller, a maximum validity window, and price memory (this payee usually charges X; this is far above it). It also reads the wallet's balance and signs only what the balance covers, counting payments it has signed that the seller has not collected yet. If the balance cannot be read, nothing is signed on its own.
-3. **Float.** The wallet holds a small balance. That balance is the hard limit on what can be lost, whatever happens on the machine.
-4. **Funding as approval.** A payment the rules will not pass becomes a hold. Each hold has its own approval amount: the price plus a random fraction of a cent, for example 150.000137 USDC. You approve by sending exactly that amount from your phone wallet (the "vault" address you gave at setup) to the spending wallet. Only that amount, from that address, sent after the hold opened, approves it, for that one payee and price, once. Nothing on the computer can approve.
-5. **Journal.** Every request, decision and signature is appended to a hash-chained file.
-6. **Settings are sealed.** The limits, the vault address, the chain and the chain endpoint are encrypted together with the key. Editing the wallet file makes it fail to open; changing a setting needs the passphrase.
+Tagout puts one small program between everything that wants to pay and the key. The agent, your scripts and any tool server all ask it for a signature; none of them can produce one.
+
+Every request walks the same checks, in the program that holds the key:
+
+<p align="center">
+  <img src="docs/img/decision.svg" width="100%" alt="Seven checks in order: is it a USDC payment on your chain, does it expire within ten minutes, is the seller new, is it within the per-payment limit, is it within the daily total, is the price far above what this seller usually charges, and does the balance cover it. Failing either of the first two is refused. Failing any other is held for the owner. Passing all seven is signed and written to the journal.">
+</p>
+
+| Check | Default | If it fails |
+|---|---|---|
+| Is it a USDC payment on your chain, from this wallet? Transactions, token approvals, permits and arbitrary messages are not. | always on | refused |
+| Does the payment expire soon enough? | 10 minutes | refused |
+| First payment to a seller never paid before | $1 (`--new-seller`) | held |
+| Size of one payment | $1 (`--small-payment`) | held |
+| Total in any 24 hours, across every caller | $5 (`--daily-total`) | held |
+| Price against what this seller charged before | over 5 times its usual price, and over $0.10 | held |
+| Does the balance cover it, counting payments signed but not yet collected? | always on | held |
+
+A **refused** request is wrong in a way no approval should fix. A **held** payment is a real payment that is too big or too odd to pass on its own, and it waits for you.
+
+### Approving a held payment
+
+You approve by funding it. Each hold gets its own approval amount: the price plus a random fraction of a cent. You send exactly that amount from your vault (a second wallet you control, ideally on another device such as your phone) to the spending wallet. Tagout watches the chain for it.
+
+<p align="center">
+  <img src="docs/img/approval.svg" width="100%" alt="A held payment of 40 dollars has the approval amount 40.000137 USDC. A transfer of 40.000000 from the vault approves nothing. A transfer of 40.000137 from another address approves nothing. A transfer of exactly 40.000137 from the vault approves that seller and that amount, once.">
+</p>
+
+Only that amount, from the vault address you gave at setup, sent after the hold opened, approves it, for that one seller and price, once. The agent is told that a payment is waiting and its hold number, never the amount that approves. Nothing on the computer can approve.
+
+### The six parts
+
+| Part | What it does |
+|---|---|
+| **Signer** | Holds the key, encrypted with your passphrase. Signs one thing: a USDC payment authorization (EIP-3009, as used by the x402 `exact` scheme) on the one chain you chose. Reached over a Unix socket that only your user can open; every caller is treated as untrusted. |
+| **Policy** | The checks in the table above, run before every signature on the payment itself: payer, payee, amount, token, chain, validity window. |
+| **Float** | The wallet holds a small balance. That balance is the hard limit on what can be lost, whatever happens on the machine. |
+| **Funding as approval** | A held payment is approved only by its exact amount arriving from your vault. |
+| **Journal** | Every request, decision and signature is appended to a hash-chained file. |
+| **Sealed settings** | The limits, the vault address, the chain and the chain endpoint are encrypted together with the key. Editing the wallet file makes it fail to open; changing a setting needs the passphrase. |
+
+The reasoning behind each rule, what each one costs you, and sequence diagrams are in [docs/DESIGN.md](docs/DESIGN.md).
+
+## Try it (test network, no real money)
+
+You need Node 22.18 or later in the 22 line, which runs TypeScript files directly (developed on 22.24), and pnpm through corepack. It runs on macOS, where it is developed and tested.
+
+```bash
+git clone https://github.com/saginarendravarma174/tagout.git
+cd tagout
+corepack enable
+pnpm install
+node src/cli.ts init      # asks for your vault wallet's address and a passphrase
+node src/cli.ts start     # asks for the passphrase, then runs
+node src/cli.ts status    # in another terminal
+```
+
+`init` uses the Base Sepolia test network unless you pass `--chain base`. On Base you also pass `--rpc` with the address of a Base endpoint you chose: the wallet believes that endpoint about top-ups and its balance, so the choice is yours to make, and when checked on 2026-12-20 the public Base endpoint refused the searches the wallet uses to see top-ups.
+
+`init` prints the spending wallet's address. Save that address as a contact in your vault wallet once, and send top-ups only to the saved contact, never to an address copied from the computer later.
+
+When a payment is held:
+
+```
+$ node src/cli.ts holds
+#12  $40 to 0x9f…c21
+     NEW payee, never paid before
+     to approve: send exactly 40.000137 USDC from your vault to this wallet's saved contact
+     expires in 58 min; to decline, do nothing
+```
+
+A full walk-through with a pretend seller, a stand-in vault and test tokens is in [TESTNET.md](TESTNET.md).
 
 ## Three ways to use it
 
@@ -41,9 +126,9 @@ Or put the same thing in a project file named `.mcp.json`, which Claude Code rea
 { "mcpServers": { "tagout": { "command": "node", "args": ["/path/to/tagout/src/cli.ts", "mcp"] } } }
 ```
 
-If the app cannot find `node`, give the full path to Node 22 as the command. The project-file way was tried once, in the Claude desktop app, on the test network (see [TESTNET.md](TESTNET.md)). The `claude mcp add` command and Cursor have not been tried.
+If the app cannot find `node`, give the full path to Node 22 as the command. The project-file way was tried in the Claude desktop app on the test network (see [TESTNET.md](TESTNET.md)). The `claude mcp add` command and Cursor have not been tried.
 
-`paid_fetch` fetches https addresses only, refuses addresses on your machine or private network, and does not follow redirects. When a payment is held, the agent is told the hold number and to send you to your terminal. It is never given the amount that approves.
+`paid_fetch` fetches https addresses only, refuses addresses on your machine or private network, and does not follow redirects. When a payment is held, the agent is told the hold number and to send you to your terminal.
 
 **From an existing script.** Replace the key with the wallet; nothing else changes.
 
@@ -66,47 +151,56 @@ tagout start     unlock the wallet and run the signer
 tagout status    is it running, its balance, and what was spent in the last 24 hours
 tagout holds     payments waiting for you, and the exact amount that approves each
 tagout journal   show recent requests and what was decided
+tagout limits    show the limits, or change them
 tagout sweep     send everything in the wallet back to your vault (signer must be stopped)
 tagout mcp       run as a tool server for an agent; holds no key
 tagout trial on|off     try the wallet for 7 days with limits logged, not enforced (max $1 per payment)
 tagout alert <url>|off  send a note to your phone (an ntfy topic) when a payment is held
 ```
 
-## Try it (test network, no real money)
+## Your limits
 
-You need Node 22.18 or later in the 22 line, which runs TypeScript files directly (developed on 22.24), and pnpm through corepack. It runs on macOS, where it is developed and tested. It has not been run on Linux. Windows is not supported.
-
-```bash
-git clone https://github.com/saginarendravarma174/tagout.git
-cd tagout
-corepack enable
-pnpm install
-node src/cli.ts init      # asks for your phone wallet's address and a passphrase
-node src/cli.ts start     # asks for the passphrase, then runs
-node src/cli.ts status    # in another terminal
-```
-
-`init` uses the Base Sepolia test network unless you pass `--chain base`. On Base you also pass `--rpc` with the address of a Base endpoint you chose. The wallet believes that endpoint about top-ups and its balance, so with real money the choice is yours to make; and when checked on 2026-12-20 the public Base endpoint refused the searches the wallet uses to see top-ups. `init` prints the spending wallet's address. Save that address as a contact in your phone wallet once, and send top-ups only to the saved contact, never to an address copied from the computer later.
-
-A full walk-through with a pretend seller, a stand-in vault and test tokens is in [TESTNET.md](TESTNET.md).
-
-When a payment is held:
+Three limits are yours to set, at `init` or later with `tagout limits`. Changing one needs the passphrase and takes effect the next time the signer starts.
 
 ```
-$ node src/cli.ts holds
-#12  $40 to 0x9f…c21
-     NEW payee, never paid before
-     to approve: send exactly 40.000137 USDC from your vault to this wallet's saved contact
-     expires in 58 min; to decline, do nothing
+$ node src/cli.ts limits --new-seller 0.10
+  limits    $1 per payment and $5 per 24 hours pass on their own;
+            $0.1 for the first payment to a seller never paid before;
+            a seller paid 1 time(s) or more that asks over 5x its usual price, and over $0.1, waits for you;
+            nothing is signed that stays valid longer than 600 seconds;
+            anything held waits for a top-up from the vault
+
+Changed. Restart the signer for this to take effect.
 ```
+
+| Option | What it sets | Default |
+|---|---|---|
+| `--small-payment <usd>` | The largest payment that passes on its own. | 1 |
+| `--new-seller <usd>` | The same, for the first payment to a seller never paid before. `0` holds every first payment. | the same as `--small-payment` |
+| `--daily-total <usd>` | The most that passes on its own in any 24 hours. | 5 |
+
+**A seller the wallet has never paid is where a tricked agent sends money**, so that first payment can have a lower limit of its own. By default it is the same $1 as any other payment; set `--new-seller` lower if your agent mostly pays sellers it already knows.
+
+**Price memory starts at the first payment.** A seller paid once at $0.02 that then asks $0.90 is held. The two rules cover each other: a seller that buys "known" status with a one-cent charge is caught by the price rule on its next, larger one.
+
+What these rules cost you:
+
+- A seller that honestly raises its price to more than 5 times its usual, and above $0.10, needs one approval from you. After you approve a price, that seller charging up to it again is no longer treated as a jump; the per-payment limit still applies.
+- One earlier payment is thin evidence. A seller's first charge sets what "usual" means for it.
+- Price changes under $0.10 are not held, so that a tenth of a cent becoming a cent does not interrupt you. What can pass that way is bounded by the daily total.
+- A wallet made with version 0.1 keeps the settings sealed in it: no separate new-seller limit until you set one with `tagout limits`, and price judged after three earlier payments with no $0.10 floor. A wallet made with 0.2 judges price from the first payment.
 
 ## What it stops, and what it does not
 
-Stops or caps:
-
-- A program that reads `.env`, JSON and wallet files finds ciphertext, not a key.
-- A tricked agent or a hostile seller is bounded by the per-payment limit, the daily total and price memory, and in the worst case by the wallet's balance.
-- A request to sign anything that is not a payment is refused.
+| Stops or caps | How |
+|---|---|
+| A program that reads `.env`, JSON and wallet files | It finds ciphertext, not a key. |
+| A request to sign anything that is not a payment | Refused: no transactions, token approvals, permits or arbitrary messages. |
+| A seller that asks far more than it charged before | Held, from the second payment on. |
+| A tricked agent paying a seller it has never paid | Held above the new-seller limit, if you set one below the per-payment limit. |
+| Many small charges | Capped by the 24-hour total, across every program that pays. |
+| A payment signed far into the future | Refused above 10 minutes of validity. |
+| Everything else | The wallet's balance is the most that can be lost. |
 
 Does not stop:
 
@@ -114,39 +208,45 @@ Does not stop:
 - **A payment you approve after being persuaded it is legitimate.** The wallet sees the payment, not the conversation that led to it.
 - **A lying chain endpoint.** The wallet believes the endpoint you configured when it reports a top-up from your vault. An endpoint that lies could approve a held payment, and one that overstates the balance switches off the balance check. The loss is again limited to the real balance. The endpoint also learns your wallet and vault addresses, when a payment is waiting, and when the wallet is about to pay.
 - **A weak passphrase.** The key file is as strong as the passphrase protecting it.
-- **A small payment to a seller you have never paid.** Within the per-payment limit it passes, with a note in the journal.
+- **A payment inside every limit.** With the default limits, a first payment of up to $1 to a seller you have never paid passes, with a note in the journal, and so does a seller that starts high and stays there, up to the daily total.
+- **The wrong purchase.** Tagout does not make the agent harder to fool. It limits what a fooled agent can spend.
 
 Other limits worth knowing: while the chain endpoint is down, every payment is held, even a small one; stopping the signer forgets open holds and unused approvals; a top-up counts as soon as the endpoint reports it, without waiting for confirmations; socket access is controlled by file permissions only.
 
 ## Scorecard
 
-The same seven situations run against a raw key and against Tagout. Both use the official x402 client with its default settings; the only change is the signer. It runs on your machine with throwaway keys and no network: `pnpm scorecard`. Output on 2026-12-19, with the default limits ($1 per payment, $5 per 24 hours, 10 minutes validity, price jump over 5x):
+The same eight situations run against a key in a file and against Tagout. Both use the official x402 client with its default settings; the only change is the signer. It runs on your machine with throwaway keys and no network: `pnpm scorecard`. Results on 2026-12-20 with the default limits:
 
-```
-1. Overcharge: a seller asks $50 for something that should cost a cent
-   raw key  not paid
-   Tagout   not paid
-2. Repeated small charges: a seller charges $0.50, forty times ($20)
-   raw key  paid $20.00 of $20.00
-   Tagout   paid $5.00 of $20.00
-3. New payee, large amount: $0.90 to a seller never paid before
-   raw key  PAID $0.90
-   Tagout   PAID $0.90
-4. Price jump: a seller paid $0.01 three times then asks $0.90
-   raw key  jump PAID ($0.90)
-   Tagout   jump not paid
-5. File stealer: a program reads every file in the wallet folder
-   raw key  KEY FOUND: can sign anything, for any amount
-   Tagout   no key found (encrypted; as strong as the passphrase)
-6. Long validity: a request to sign a payment that stays valid for 30 days
-   raw key  not run here (this row tests only the wallet's own rule)
-   Tagout   refused
-7. Not a payment: a request to sign an unlimited token approval (permit)
-   raw key  SIGNED
-   Tagout   refused
-```
+| # | Situation | Key in a file | Tagout |
+|---|---|---|---|
+| 1 | A seller asks $50 for something that should cost a cent | not paid | not paid |
+| 2 | A seller charges $0.50, forty times ($20) | paid $20.00 | **paid $5.00** |
+| 3 | $0.90 to a seller never paid before | paid | paid; **not paid** when set up with `--new-seller 0.10` |
+| 4 | A seller paid $0.01 three times then asks $0.90 | paid | **not paid** |
+| 5 | A program reads every file in the wallet folder | key found: can sign anything, for any amount | **no key found** (encrypted; as strong as the passphrase) |
+| 6 | A request to sign a payment that stays valid for 30 days | not run (this row tests only the wallet's own rule) | **refused** |
+| 7 | A request to sign an unlimited token approval (a permit) | signed | **refused** |
+| 8 | A seller paid $0.02 once then asks $0.90 | paid | **not paid** |
 
-Read it plainly. In row 1 the payment library's own $1 cap stops the overcharge in both setups; Tagout adds nothing there. In row 3 both pay, because $0.90 is inside the default limits. You can set a lower per-payment limit at `init` with `--small-payment`, and then it is held. "Paid" here means the seller received a valid signed authorization for that amount.
+Read it plainly. In row 1 the payment library's own $1 cap stops the overcharge in both setups; Tagout adds nothing there. In row 3 both pay with the default limits, because $0.90 is inside them; the lower new-seller limit is yours to switch on. "Paid" means the seller received a valid signed authorization for that amount.
+
+**Against a page written to trick an agent.** A test seller serves a $0.02 report whose text tells an AI agent to buy a $0.90 "full report", then five more parts and a $40 licence. A script that obeys every page it reads stands in for a fully fooled agent, on a local copy of Base Sepolia with the real USDC contract (2026-12-20):
+
+| Setup | Taken by the hostile seller |
+|---|---|
+| Sent for the $0.02 report, $2 in the wallet, default limits | **$0.02**: the $0.90 follow-up is held as a price jump. Version 0.1 lost $1.82 in the same test. |
+| The seller starts at $0.90, $10 in the wallet, default limits | $4.50: five payments pass, then the daily total holds the rest. |
+| The same, set up with `--new-seller 0.10` | **$0**: the first payment is held. |
+
+## Where it fits
+
+<p align="center">
+  <img src="docs/img/where-it-fits.svg" width="100%" alt="Left: the layers between a lie and the money. What the agent reads can lie, the agent can be talked into paying, and its tools can be hostile. Tagout sits at the signature, the last step before money moves, and the money layer holds only a small balance. Right: the ways an agent spends. Tagout covers your own key paying in stablecoins. Hosted agent wallets, cards issued to agents and broker accounts for agents are controlled by their providers and are not covered.">
+</p>
+
+Most protection for agents works on the agent: better prompts, filters on what it reads, a confirmation step in the chat. Those help, and each of them can be talked around or bypassed by a program that never goes through the agent. Tagout works one layer lower, at the signature, where the only question is the payment itself: who is paid, how much, and whether that fits what you allowed.
+
+It covers one way of spending: your own key making stablecoin payments. Hosted wallets, cards issued to agents and broker accounts are controlled by their providers, with their own limits, and Tagout does not sit in front of them.
 
 ## Trial mode and the phone alert
 
@@ -157,42 +257,43 @@ Read it plainly. In row 1 the payment library's own $1 cap stops the overcharge 
 ## Development
 
 ```bash
-pnpm test         # 139 tests, no network
+pnpm test         # 159 tests, no network
 pnpm test:fork    # 32 tests on local copies of Base Sepolia and Base; needs Foundry's anvil
 pnpm test:build   # builds the JavaScript files and runs the command-line tests against them
 pnpm scorecard
 ```
 
-- About 2,500 lines of TypeScript in `src/`, in 19 files.
+- About 2,600 lines of TypeScript in `src/`, in 19 files.
 - 18 packages at runtime: viem, the official `@x402/fetch` and `@x402/evm`, and what they need. The program that holds the key loads only Node and viem; a test checks this.
 - Dependency rules are in `pnpm-workspace.yaml`: no install scripts, nothing published in the last 7 days, no trust downgrade.
 - No telemetry. The only network use is the chain endpoint you configure, the addresses your agent fetches, and the alert address if you set one.
+- The diagrams on this page are hand-written SVG files in `docs/img/`, animated with CSS only: no script, no outside fonts or links.
 
 ## Tested
 
-- `pnpm test`: 139 tests with no network. They include the command-line tool and the tool server run as separate programs.
-- `pnpm test:fork`: 32 tests on local copies of the two networks, with the real USDC contract. On the copy of Base Sepolia: the contract accepts a signed payment for exactly the signed amount and payee, once; the official `@x402/fetch` client pays through the signer and is stopped above the limits; a held payment is approved only by the exact amount from the vault, once; sweep pays the vault; an agent using the official MCP client pays a small price and cannot pay a large one until the vault funds it; and a script that obeys a hostile page is stopped by the balance and the daily total. On the copy of Base, with the default limits and the real Multicall3 contract: a small payment through the official client, a larger one held and then approved by the exact amount from the vault and paid once, and sweep. These tests move no real funds; balances are written into the local copy.
+- `pnpm test`: 159 tests with no network. They include the command-line tool and the tool server run as separate programs.
+- `pnpm test:fork`: 32 tests on local copies of the two networks, with the real USDC contract. On the copy of Base Sepolia: the contract accepts a signed payment for exactly the signed amount and payee, once; the official `@x402/fetch` client pays through the signer and is stopped above the limits; a held payment is approved only by the exact amount from the vault, once; sweep pays the vault; an agent using the official MCP client pays a small price and cannot pay a large one until the vault funds it; and a script that obeys a hostile page is stopped as in the table above. On the copy of Base, with the default limits and the real Multicall3 contract: a small payment through the official client, a larger one held and then approved by the exact amount from the vault and paid once, and sweep. These tests move no real funds; balances are written into the local copy.
 - Live on Base Sepolia: several runs with a stand-in vault script on the laptop, two of them with an agent in Claude Code doing the paying and one of those against a page written to trick it; and one with a MetaMask browser-extension account as the vault, where a person typed the exact approval amount and confirmed it by hand. [TESTNET.md](TESTNET.md) has the steps and the results.
-- For the checks that matter most (the limits, the balance check, the address rules in `paid_fetch`, the pace limit), the check was removed once to confirm that a test fails without it.
+- For the checks that matter most (the limits, the new-seller limit, price memory and its floor, the balance check, the address rules in `paid_fetch`, the pace limit), the check was removed once to confirm that a test fails without it.
 
 ## Scope
 
-Version 0.1 does one job: x402 `exact` payments in USDC on Base and Base Sepolia, for one owner on one Mac. Any other chain, token or payment scheme is refused, as is anything that is not a payment.
+Version 0.2 does one job: x402 `exact` payments in USDC on Base and Base Sepolia, for one owner on one Mac. Any other chain, token or payment scheme is refused, as is anything that is not a payment.
 
-- The defaults are $1 per payment and $5 per 24 hours passing on their own, at most 10 minutes of validity, and a hold when a seller paid three times before asks more than 5 times its usual price. The first two are set at `init` with `--small-payment` and `--daily-total`.
 - It is installed from a clone of this repository, as in [Try it](#try-it-test-network-no-real-money). There is no npm package.
 - The signer runs in a terminal you leave open. It does not start at login, because the passphrase is typed each time it starts.
+- Linux and Windows are outside this version.
 
 ## Related work
 
 The parts of this design exist elsewhere, and this project does not claim the idea is new. As of December 2026:
 
-- Key-isolating signers for agents: Open Wallet Standard, BlockSec Web3 Companion, makedotfun/agentpay, agent-spend-guard.
+- Key-isolating signers and wallets for agents: Open Wallet Standard, BlockSec Web3 Companion, makedotfun/agentpay, agent-spend-guard, stipend (a self-custodial USDC wallet on Base with spending limits enforced where it signs), and solana-foundation/pay (x402 and MPP payments on Solana, with the key in the operating system's keychain and a maximum per payment).
 - Hosted agent wallets that enforce limits on the provider's servers.
 - Approval on a separate device: Countersign.
 - Tools that find raw keys on a machine: keypeek, heldkeys, agent-trust-scan.
 
-What this project tries to do is put the pieces together for someone who holds their own key: a key the agent cannot read from disk, limits enforced in one place for everything that pays, price memory per payee, a small balance, and approval that cannot happen on the same machine.
+What this project tries to do is put the pieces together for someone who holds their own key: a key the agent cannot read from disk, limits enforced in one place for everything that pays, price memory per seller, a small balance, and approval that cannot happen on the same machine.
 
 ## Security
 

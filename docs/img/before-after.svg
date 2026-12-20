@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="t d">
+  <title id="t">A key in a file, compared with Tagout</title>
+  <desc id="d">Left: a private key in a .env file. A program that reads files copies the key and can then sign anything; the payment library pays whatever a server asks up to a cap per payment, with no running total. Right: with Tagout the same program finds only ciphertext; limits apply per payment, per day and per seller; only payments are signed, and a small balance caps the loss.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e2e8f0; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .dim { fill: #94a3b8; }
+    .faint { fill: #64748b; }
+    .anim { animation-duration: 10s; animation-iteration-count: infinite; animation-timing-function: ease-in-out; }
+    .beam { opacity: 0; animation-name: beam; }
+    .found { opacity: 0; animation-name: found; }
+    @keyframes beam { 0% {opacity:0; transform:translate(0,0)} 6% {opacity:1; transform:translate(0,0)} 38% {opacity:1; transform:translate(366px,0)} 42%, 100% {opacity:0; transform:translate(366px,0)} }
+    @keyframes found { 0%, 38% {opacity:0} 43%, 95% {opacity:1} 100% {opacity:0} }
+    @media (prefers-reduced-motion: reduce) {
+      .anim { animation: none; }
+      .beam { display: none; }
+      .found { opacity: 1; }
+    }
+  </style>
+  <defs>
+    <clipPath id="fileL"><rect x="48" y="104" width="396" height="92" rx="8"/></clipPath>
+    <clipPath id="fileR"><rect x="516" y="104" width="396" height="92" rx="8"/></clipPath>
+    <linearGradient id="scan" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0"/><stop offset="0.8" stop-color="#38bdf8" stop-opacity="0.35"/><stop offset="1" stop-color="#7dd3fc" stop-opacity="0.9"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="398" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>
+
+  <!-- left: a key in a file -->
+  <rect x="24" y="24" width="444" height="352" rx="12" fill="#111827" stroke="#7f1d1d" stroke-width="1.5"/>
+  <text x="48" y="56" font-size="11.5" letter-spacing="1.5" style="fill:#f87171">WITHOUT TAGOUT</text>
+  <text x="48" y="84" font-size="17" font-weight="600">A private key in a .env file</text>
+  <rect x="48" y="104" width="396" height="92" rx="8" fill="#020617" stroke="#334155"/>
+  <text x="62" y="126" font-size="11.5" class="mono faint">.env</text>
+  <text x="62" y="153" font-size="13" class="mono">EVM_PRIVATE_KEY=0x4f3a9c…d81e</text>
+  <text x="62" y="153" font-size="13" class="mono anim found" style="fill:#f87171">EVM_PRIVATE_KEY=0x4f3a9c…d81e</text>
+  <text x="62" y="177" font-size="12" class="mono faint"># any program you run can read this</text>
+  <g clip-path="url(#fileL)"><rect class="anim beam" x="18" y="104" width="60" height="92" fill="url(#scan)"/></g>
+  <g class="anim found"><rect x="336" y="112" width="98" height="22" rx="11" fill="#450a0a" stroke="#ef4444"/><text x="385" y="127" text-anchor="middle" font-size="11" font-weight="700" style="fill:#fca5a5">KEY COPIED</text></g>
+
+  <g font-size="13.5">
+    <path d="M52 222 l9 9 M61 222 l-9 9" stroke="#ef4444" stroke-width="2.2" stroke-linecap="round"/>
+    <text x="74" y="232">A file-reading program copies the key and can sign anything</text>
+    <path d="M52 254 l9 9 M61 254 l-9 9" stroke="#ef4444" stroke-width="2.2" stroke-linecap="round"/>
+    <text x="74" y="264">The library pays what a server asks, up to a cap per payment</text>
+    <path d="M52 286 l9 9 M61 286 l-9 9" stroke="#ef4444" stroke-width="2.2" stroke-linecap="round"/>
+    <text x="74" y="296">No running total, no memory of what a seller charges</text>
+  </g>
+  <path d="M48 322 H444" stroke="#1f2937"/>
+  <text x="48" y="350" font-size="13" class="dim">Worst case: <tspan style="fill:#fca5a5" font-weight="600">the whole wallet, now and later</tspan></text>
+
+  <!-- right: with Tagout -->
+  <rect x="492" y="24" width="444" height="352" rx="12" fill="#111827" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="516" y="56" font-size="11.5" letter-spacing="1.5" style="fill:#fbbf24">WITH TAGOUT</text>
+  <text x="516" y="84" font-size="17" font-weight="600">The key stays inside the signer</text>
+  <rect x="516" y="104" width="396" height="92" rx="8" fill="#020617" stroke="#334155"/>
+  <text x="530" y="126" font-size="11.5" class="mono faint">wallet.keystore.json</text>
+  <text x="530" y="153" font-size="13" class="mono">"ciphertext": "9f2c71ab04e6…"</text>
+  <text x="530" y="177" font-size="12" class="mono faint"># sealed with your passphrase</text>
+  <g clip-path="url(#fileR)"><rect class="anim beam" x="486" y="104" width="60" height="92" fill="url(#scan)"/></g>
+  <g class="anim found"><rect x="780" y="112" width="122" height="22" rx="11" fill="#052e16" stroke="#22c55e"/><text x="841" y="127" text-anchor="middle" font-size="11" font-weight="700" style="fill:#86efac">NOTHING USABLE</text></g>
+
+  <g font-size="13.5">
+    <path d="M520 227 l4 4 l8 -9" stroke="#22c55e" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="542" y="232">The same program finds ciphertext, not a key</text>
+    <path d="M520 259 l4 4 l8 -9" stroke="#22c55e" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="542" y="264">Limits per payment, per day and per seller, in one place</text>
+    <path d="M520 291 l4 4 l8 -9" stroke="#22c55e" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="542" y="296">Signs payments only, never an approval or a permit</text>
+  </g>
+  <path d="M516 322 H912" stroke="#1f2937"/>
+  <text x="516" y="350" font-size="13" class="dim">Worst case: <tspan style="fill:#86efac" font-weight="600">the small balance you keep in it</tspan></text>
+</svg>
