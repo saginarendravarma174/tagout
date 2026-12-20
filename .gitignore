@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.*
+# Never commit a keystore or a journal: they describe a real wallet.
+*.keystore.json
+*.journal.jsonl
+.tagout/
+# A local Claude Code test setup: it names paths on one machine and may use --allow-local.
+.mcp.json

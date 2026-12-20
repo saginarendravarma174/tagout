@@ -1,0 +1,21 @@
+# No dependency is allowed to run an install script. Install scripts are one of
+# the ways wallet keys are stolen from developers' machines, and the
+# tests run without them.
+allowBuilds:
+  esbuild: false
+
+# Do not install a version published less than 7 days ago (value in minutes).
+# Most malicious releases are caught and removed within days.
+minimumReleaseAge: 10080
+
+# Refuse a new version of a package that has weaker publishing evidence than
+# an earlier version had (a sign of a taken-over account).
+trustPolicy: no-downgrade
+
+# One exception, checked by hand on 2026-12-19 against the npm registry:
+# undici-types 6.21.0 (required by @types/node 22) was published in November
+# 2024 without a build record, while 6.19.2 before it had one. Same publisher,
+# two years old, type declarations only, no scripts, no dependencies. Remove
+# this once @types/node 22 depends on a version that has a build record.
+trustPolicyExclude:
+  - undici-types@6.21.0
