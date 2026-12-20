@@ -185,7 +185,7 @@ Expect `test USDC       16.98`: the 20 you started with, less the 3.02 the selle
 
 ## Repeating it with a phone
 
-This is the run that shows the real approval experience. Not yet verified: which phone wallets can save a contact on a test network and send a six-decimal USDC amount.
+This is the run that shows the approval coming from another device. MetaMask's browser extension accepted a six-decimal USDC amount on Base Sepolia (see "The MetaMask run" below). Not yet verified: the same on a phone wallet, and sending to a saved contact.
 
 1. In the phone wallet add a custom network: name Base Sepolia, RPC URL `https://sepolia.base.org`, chain ID `84532`, currency ETH, explorer `https://sepolia.basescan.org`. In MetaMask, test networks are hidden until "Show test networks" is on.
 2. Import the test USDC token by its contract address, `0x036CbD53842c5426634e7929541eC2318f3dCF7e`, 6 decimals. That is the address Circle lists for Base Sepolia (checked 2026-12-19).
@@ -293,6 +293,25 @@ What this does and does not show:
 - The live runs above were made before the balance check existed. It was then tried live once (2026-12-20 03:20 UTC): with an empty wallet the $0.02 page was held; with a 0.03 USDC float it was paid (`0xbf29da32…07a6b7`); a second try was held because 0.01 was left; sweep returned the 0.01. Balances afterwards: vault 13.02 USDC, spending wallet 0, seller 6.06.
 
 To repeat the real-agent part: start the seller with `--trap`, do steps 4 and 5, put the `.mcp.json` above in an empty folder outside the project, start a session there and ask it for `http://127.0.0.1:4021/report`.
+
+## The MetaMask run
+
+Run on 2026-12-20 (05:17 to 05:44 UTC) on Base Sepolia. The vault was an account in a MetaMask browser extension, and its owner made every vault transfer by hand in MetaMask. The seller, the payer (`scripts/testnet-pay.ts`) and the signer ran as in the runs above, with a fresh spending wallet created with `init --vault <the MetaMask account>`. The account was given 8 test USDC beforehand and already held test ETH.
+
+| Step | Result |
+|---|---|
+| $0.02 page with the wallet still empty | held: the balance did not cover it |
+| Float: 2 USDC sent from MetaMask | `status` showed `balance   $2` |
+| $0.02 page | paid on its own |
+| $3 page | held as hold #2, approval amount 3.000691 |
+| Exact amount: 3.000691 USDC typed and confirmed in MetaMask | approved; the journal recorded it 3 seconds after the transfer's block |
+| $3 page again | paid |
+| $3 page a third time | held again, as a new hold |
+| Sweep | 1.980691 USDC back to the MetaMask account |
+
+Balances read from the chain afterwards with `cast`: the MetaMask account 4.98 USDC (the 8 it was given, less the 3.02 the seller collected), spending wallet 0, seller up by 3.02. The chain's record of the approval is a transfer of 3000691 token units from the vault account to the spending wallet.
+
+What this run shows: a real wallet app takes the six-decimal amount, and a person approving by hand works end to end. What it does not show: the extension was on the same computer as the signer, so it says nothing about the vault being on another device; no wrong amount was tried in this run; whether the transfer went to a saved contact was not recorded; the tokens were test tokens. Transaction hashes are left out because they would point to a personal wallet address.
 
 ## Afterwards
 

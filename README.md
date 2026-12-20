@@ -171,7 +171,7 @@ pnpm scorecard
 ## Not done yet
 
 - A published package and a signed release.
-- A live test-network run with a phone as the vault, and a real-money test with a few dollars. Three runs on Base Sepolia have been done with a stand-in vault on the laptop, the second and third with an agent in Claude Code doing the paying, the third against a page written to trick it; [TESTNET.md](TESTNET.md) has the steps and the results.
+- A run with the vault on a separate device (a phone or a hardware wallet), and a real-money test with a few dollars. The live runs on Base Sepolia so far: several with a stand-in vault script on the laptop, two of them with an agent in Claude Code doing the paying and one of those against a page written to trick it; and one with a MetaMask browser-extension account as the vault, where a person typed the exact approval amount and confirmed it by hand. [TESTNET.md](TESTNET.md) has the steps and the results.
 - Starting the signer at login.
 - Checking which user is on the other end of the socket.
 - A rate limit on requests.
