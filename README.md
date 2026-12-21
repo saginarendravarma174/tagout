@@ -8,13 +8,14 @@
 
 <p align="center">
   <a href="https://github.com/saginarendravarma174/tagout/actions/workflows/ci.yml"><img src="https://github.com/saginarendravarma174/tagout/actions/workflows/ci.yml/badge.svg" alt="Build check"></a>
+  <a href="https://www.npmjs.com/package/tagout"><img src="https://img.shields.io/npm/v/tagout" alt="Version on npm"></a>
 </p>
 
 <p align="center">
   <img src="docs/img/overview.svg" width="100%" alt="An AI agent asks Tagout to pay a seller. A small payment within limits is signed and logged. A bigger one is held, and nothing on the computer can approve it. The owner sends the hold's exact amount from a vault wallet on another device, and that one payment goes through, once.">
 </p>
 
-> **Version 0.2.0. Not audited.** Nobody outside the project has reviewed the code. Keep the wallet's balance to an amount you can afford to lose. What has been tested is under [Tested](#tested), what it does not protect against is under [What it stops, and what it does not](#what-it-stops-and-what-it-does-not), and the terms are in the [Disclaimer](#disclaimer).
+> **Version 0.2.1. Not audited.** Nobody outside the project has reviewed the code. Keep the wallet's balance to an amount you can afford to lose. What has been tested is under [Tested](#tested), what it does not protect against is under [What it stops, and what it does not](#what-it-stops-and-what-it-does-not), and the terms are in the [Disclaimer](#disclaimer).
 
 The name comes from lockout/tagout, the safety practice of making a machine safe before anyone puts their hands in it. Tagout does the same for a wallet before you hand it to an agent.
 
@@ -82,16 +83,27 @@ The reasoning behind each rule, what each one costs you, and sequence diagrams a
 
 ## Try it (test network, no real money)
 
-You need Node 22.18 or later in the 22 line, which runs TypeScript files directly (developed on 22.24), and pnpm through corepack. It runs on macOS, where it is developed and tested.
+You need Node 22 or later. It runs on macOS, where it is developed and tested.
+
+```bash
+npm install -g --ignore-scripts tagout
+tagout init      # asks for your vault wallet's address and a passphrase
+tagout start     # asks for the passphrase, then runs
+tagout status    # in another terminal
+```
+
+`--ignore-scripts` tells npm to run no install script. Tagout and the packages it needs have none, so nothing is lost by refusing them.
+
+**Check what you installed.** The package is built and uploaded by this repository's [release workflow](.github/workflows/release.yml), not from a laptop. Its page on [npm](https://www.npmjs.com/package/tagout) names the commit and the workflow run that built each version. It pins viem and the two x402 packages to exact versions; the packages those need in turn are chosen by npm when you install.
+
+**Or run it from a clone**, which needs Node 22.18 or later in the 22 line (it runs the TypeScript files directly; developed on 22.24) and pnpm through corepack. From a clone, `node src/cli.ts` stands in for `tagout` everywhere below.
 
 ```bash
 git clone https://github.com/saginarendravarma174/tagout.git
 cd tagout
 corepack enable
 pnpm install
-node src/cli.ts init      # asks for your vault wallet's address and a passphrase
-node src/cli.ts start     # asks for the passphrase, then runs
-node src/cli.ts status    # in another terminal
+node src/cli.ts init
 ```
 
 `init` uses the Base Sepolia test network unless you pass `--chain base`. On Base you also pass `--rpc` with the address of a Base endpoint you chose: the wallet believes that endpoint about top-ups and its balance, so the choice is yours to make, and when checked on 2026-12-20 the public Base endpoint refused the searches the wallet uses to see top-ups.
@@ -101,7 +113,7 @@ node src/cli.ts status    # in another terminal
 When a payment is held:
 
 ```
-$ node src/cli.ts holds
+$ tagout holds
 #12  $40 to 0x9f…c21
      NEW payee, never paid before
      to approve: send exactly 40.000137 USDC from your vault to this wallet's saved contact
@@ -117,16 +129,16 @@ None of them holds a key.
 **From an agent (Claude Code, Cursor, and others that take MCP servers).** `tagout mcp` gives the agent two tools: `paid_fetch`, which fetches a web address and pays if the server asks, and `wallet_status`. For Claude Code:
 
 ```bash
-claude mcp add tagout -- node /path/to/tagout/src/cli.ts mcp
+claude mcp add tagout -- tagout mcp
 ```
 
 Or put the same thing in a project file named `.mcp.json`, which Claude Code reads when a session starts in that folder:
 
 ```json
-{ "mcpServers": { "tagout": { "command": "node", "args": ["/path/to/tagout/src/cli.ts", "mcp"] } } }
+{ "mcpServers": { "tagout": { "command": "tagout", "args": ["mcp"] } } }
 ```
 
-If the app cannot find `node`, give the full path to Node 22 as the command. The project-file way was tried in the Claude desktop app on the test network (see [TESTNET.md](TESTNET.md)). The `claude mcp add` command and Cursor have not been tried.
+An app started from the Dock may not find `tagout` or `node`. Then give the full path to Node as the command, and the path that `which tagout` prints as the first argument, before `mcp`. The project-file way was tried in the Claude desktop app on the test network, from a clone, with Node's full path as the command (see [TESTNET.md](TESTNET.md)). The `claude mcp add` command and Cursor have not been tried.
 
 `paid_fetch` fetches https addresses only, refuses addresses on your machine or private network, and does not follow redirects. When a payment is held, the agent is told the hold number and to send you to your terminal.
 
@@ -136,7 +148,7 @@ If the app cannot find `node`, give the full path to Node 22 as the command. The
 // before
 const signer = privateKeyToAccount(process.env.EVM_PRIVATE_KEY)
 // after
-import { tagoutSigner } from '/path/to/tagout/src/adapter.ts'
+import { tagoutSigner } from 'tagout'
 const signer = await tagoutSigner()
 
 const client = new x402Client().register('eip155:*', new ExactEvmScheme(signer))
@@ -163,7 +175,7 @@ tagout alert <url>|off  send a note to your phone (an ntfy topic) when a payment
 Three limits are yours to set, at `init` or later with `tagout limits`. Changing one needs the passphrase and takes effect the next time the signer starts.
 
 ```
-$ node src/cli.ts limits --new-seller 0.10
+$ tagout limits --new-seller 0.10
   limits    $1 per payment and $5 per 24 hours pass on their own;
             $0.1 for the first payment to a seller never paid before;
             a seller paid 1 time(s) or more that asks over 5x its usual price, and over $0.1, waits for you;
@@ -266,6 +278,7 @@ pnpm scorecard
 - About 2,600 lines of TypeScript in `src/`, in 19 files.
 - 18 packages at runtime: viem, the official `@x402/fetch` and `@x402/evm`, and what they need. The program that holds the key loads only Node and viem; a test checks this.
 - Dependency rules are in `pnpm-workspace.yaml`: no install scripts, nothing published in the last 7 days, no trust downgrade.
+- The npm package holds the built JavaScript, this README and the licence, 41 files in all; a test checks the list. Publishing starts only from a release on GitHub and waits for the owner's approval there. The job that uploads holds no npm token and runs no project code.
 - No telemetry. The only network use is the chain endpoint you configure, the addresses your agent fetches, and the alert address if you set one.
 - The diagrams on this page are hand-written SVG files in `docs/img/`, animated with CSS only: no script, no outside fonts or links.
 
@@ -280,7 +293,6 @@ pnpm scorecard
 
 Version 0.2 does one job: x402 `exact` payments in USDC on Base and Base Sepolia, for one owner on one Mac. Any other chain, token or payment scheme is refused, as is anything that is not a payment.
 
-- It is installed from a clone of this repository, as in [Try it](#try-it-test-network-no-real-money). There is no npm package.
 - The signer runs in a terminal you leave open. It does not start at login, because the passphrase is typed each time it starts.
 - Linux and Windows are outside this version.
 
