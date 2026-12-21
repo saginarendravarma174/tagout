@@ -1,4 +1,5 @@
 import { getAddress, isAddress, isHex, size, zeroAddress, type Address, type Hex } from 'viem'
+import { plain } from './text.ts'
 import { findToken, type Token } from './tokens.ts'
 
 // The one message shape the signer will sign: an EIP-3009 transfer
@@ -56,15 +57,17 @@ export function parsePayment(request: unknown): Payment {
   if (!isObject(request)) refuse('request is not an object')
   const { domain, types, primaryType, message } = request
 
+  // The reason goes to the journal, which the owner reads in a terminal. The
+  // caller's own words in it are cut short and stripped of control characters.
   if (primaryType !== 'TransferWithAuthorization') {
-    refuse(`only payment authorizations are signed, not "${String(primaryType)}"`)
+    refuse(`only payment authorizations are signed, not "${plain(primaryType, 40)}"`)
   }
 
   // The caller's type list must be exactly ours. A different list under the
   // same name would be a different message wearing a payment's label.
   if (!isObject(types)) refuse('types is missing')
   for (const name of Object.keys(types)) {
-    if (name !== 'TransferWithAuthorization' && name !== 'EIP712Domain') refuse(`unexpected type "${name}"`)
+    if (name !== 'TransferWithAuthorization' && name !== 'EIP712Domain') refuse(`unexpected type "${plain(name, 40)}"`)
   }
   const theirs = types.TransferWithAuthorization
   const ours = TRANSFER_TYPES.TransferWithAuthorization

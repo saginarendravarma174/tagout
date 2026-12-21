@@ -37,6 +37,10 @@ describe('where an agent-chosen address may lead', () => {
       'https://[::ffff:a00:1]/', // 10.0.0.1 inside IPv6
       'https://[fd00::1]/',
       'https://[fe80::1]/',
+      'https://[2002:7f00:1::]/', // 127.0.0.1 inside a 6to4 address
+      'https://[2001:0:4136:e378:8000:63bf:3fff:fdd2]/', // Teredo, another tunnel that carries an IPv4 address
+      'https://[64:ff9b:1::a00:1]/', // 10.0.0.1 through a local translator
+      'https://[::127.0.0.1]/', // the old way of writing IPv4 inside IPv6
     ]
     for (const address of refused) {
       await expect(resolveTarget(new URL(address)), address).rejects.toThrow(/private network/)

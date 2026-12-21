@@ -24,6 +24,10 @@ describe('the rules', () => {
     })
   })
 
+  it('refuses a payment of nothing', () => {
+    expect(check({ value: '0' })).toEqual({ action: 'refuse', reason: 'the amount is zero' })
+  })
+
   it('holds a payment above the small-payment limit', () => {
     const d = check(asks(3), seen([usd(3)]))
     expect(d).toEqual({ action: 'hold', reasons: ['above the small-payment limit'] })

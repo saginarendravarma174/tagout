@@ -15,7 +15,7 @@
   <img src="docs/img/overview.svg" width="100%" alt="An AI agent asks Tagout to pay a seller. A small payment within limits is signed and logged. A bigger one is held, and nothing on the computer can approve it. The owner sends the hold's exact amount from a vault wallet on another device, and that one payment goes through, once.">
 </p>
 
-> **Version 0.2.1. Not audited.** Nobody outside the project has reviewed the code. Keep the wallet's balance to an amount you can afford to lose. What has been tested is under [Tested](#tested), what it does not protect against is under [What it stops, and what it does not](#what-it-stops-and-what-it-does-not), and the terms are in the [Disclaimer](#disclaimer).
+> **Version 0.2.2. Not audited.** Nobody outside the project has reviewed the code. Keep the wallet's balance to an amount you can afford to lose. What has been tested is under [Tested](#tested), what it does not protect against is under [What it stops, and what it does not](#what-it-stops-and-what-it-does-not), and the terms are in the [Disclaimer](#disclaimer).
 
 The name comes from lockout/tagout, the safety practice of making a machine safe before anyone puts their hands in it. Tagout does the same for a wallet before you hand it to an agent.
 
@@ -269,7 +269,7 @@ It covers one way of spending: your own key making stablecoin payments. Hosted w
 ## Development
 
 ```bash
-pnpm test         # 159 tests, no network
+pnpm test         # 168 tests, no network
 pnpm test:fork    # 32 tests on local copies of Base Sepolia and Base; needs Foundry's anvil
 pnpm test:build   # builds the JavaScript files and runs the command-line tests against them
 pnpm scorecard
@@ -284,7 +284,7 @@ pnpm scorecard
 
 ## Tested
 
-- `pnpm test`: 159 tests with no network. They include the command-line tool and the tool server run as separate programs.
+- `pnpm test`: 168 tests with no network. They include the command-line tool and the tool server run as separate programs.
 - `pnpm test:fork`: 32 tests on local copies of the two networks, with the real USDC contract. On the copy of Base Sepolia: the contract accepts a signed payment for exactly the signed amount and payee, once; the official `@x402/fetch` client pays through the signer and is stopped above the limits; a held payment is approved only by the exact amount from the vault, once; sweep pays the vault; an agent using the official MCP client pays a small price and cannot pay a large one until the vault funds it; and a script that obeys a hostile page is stopped as in the table above. On the copy of Base, with the default limits and the real Multicall3 contract: a small payment through the official client, a larger one held and then approved by the exact amount from the vault and paid once, and sweep. These tests move no real funds; balances are written into the local copy.
 - Live on Base Sepolia: several runs with a stand-in vault script on the laptop, two of them with an agent in Claude Code doing the paying and one of those against a page written to trick it; and one with a MetaMask browser-extension account as the vault, where a person typed the exact approval amount and confirmed it by hand. [TESTNET.md](TESTNET.md) has the steps and the results.
 - For the checks that matter most (the limits, the new-seller limit, price memory and its floor, the balance check, the address rules in `paid_fetch`, the pace limit), the check was removed once to confirm that a test fails without it.

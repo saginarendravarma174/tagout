@@ -40,7 +40,11 @@ for (const [net, bits] of [
 for (const [net, bits] of [
   ['::', 128], // unspecified
   ['::1', 128], // loopback
+  ['::', 96], // the old way of writing an IPv4 address inside IPv6
   ['64:ff9b::', 96], // addresses that translate to IPv4
+  ['64:ff9b:1::', 48], // the same, for a translator on the local network
+  ['2001::', 32], // Teredo: a tunnel that carries an IPv4 address
+  ['2002::', 16], // 6to4: another one
   ['fc00::', 7], // private
   ['fe80::', 10], // link-local
   ['ff00::', 8], // multicast

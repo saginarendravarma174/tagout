@@ -141,6 +141,13 @@ function serve(signer: Signer, socket: Socket, options: Options): void {
   let answered = false
   socket.setEncoding('utf8')
   socket.setTimeout(timeoutMs, () => socket.destroy()) // a silent caller is dropped
+  // So is one that keeps typing and never finishes. Without this, a caller
+  // sending a byte now and then could keep a connection for hours, and a few
+  // dozen of them would use up every connection the signer accepts.
+  const deadline = setTimeout(() => {
+    if (!answered) socket.destroy()
+  }, timeoutMs)
+  socket.on('close', () => clearTimeout(deadline))
   socket.on('error', () => socket.destroy())
   socket.on('data', (chunk: string) => {
     if (answered) return

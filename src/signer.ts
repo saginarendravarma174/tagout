@@ -243,12 +243,18 @@ export class Signer {
     }
 
     this.inFlight = asked.filter((_, i) => !read.collected[i])
-    const promised = this.inFlight.reduce((sum, a) => sum + a.value, 0n)
+    const signed = this.inFlight.reduce((sum, a) => sum + a.value, 0n)
+    // A payment the owner has approved and the agent has not yet made is
+    // promised too. Its money came from the vault for that payment; without
+    // this, small payments could spend it first and the approved payment
+    // would then be signed with nothing behind it.
+    const approved = this.grants.filter((g) => g.expiresAt > now).reduce((sum, g) => sum + g.amount, 0n)
+    const promised = signed + approved
     if (p.value <= read.balance - promised) return null
     const show = (units: bigint) => formatUnits(units, p.token.decimals)
-    return promised === 0n
-      ? `the balance does not cover it (${show(read.balance)} ${p.token.symbol} in the wallet)`
-      : `the balance does not cover it (${show(read.balance)} ${p.token.symbol} in the wallet, ${show(promised)} of it promised to payments already signed)`
+    if (promised === 0n) return `the balance does not cover it (${show(read.balance)} ${p.token.symbol} in the wallet)`
+    const to = approved === 0n ? 'payments already signed' : signed === 0n ? 'a payment you approved' : 'payments already signed or approved'
+    return `the balance does not cover it (${show(read.balance)} ${p.token.symbol} in the wallet, ${show(promised)} of it promised to ${to})`
   }
 
   // A grant pays for one payment, then it is gone.

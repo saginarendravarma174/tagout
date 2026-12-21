@@ -1,4 +1,4 @@
-import { createPublicClient, http, parseAbi, parseAbiItem, type Address } from 'viem'
+import { createPublicClient, http, isAddressEqual, parseAbi, parseAbiItem, type Address } from 'viem'
 import type { Hold } from './holds.ts'
 import type { Settings } from './settings.ts'
 import { TOKENS } from './tokens.ts'
@@ -54,7 +54,22 @@ export function chainReader(settings: Settings, wallet: Address): ChainReader {
         toBlock,
         strict: true,
       })
-      return logs.map((l) => ({ value: l.args.value, block: l.blockNumber ?? 0n, tx: l.transactionHash ?? '' }))
+      // The search above asks the endpoint for this token, from the vault,
+      // to this wallet. Each answer is checked against the same three things
+      // here, so an endpoint that returns more than it was asked for (a
+      // transfer of another token, or one the chain has since withdrawn)
+      // cannot approve a payment by mistake. An endpoint that invents a
+      // transfer still can; that is the limit stated at the top of this file.
+      return logs
+        .filter(
+          (l) =>
+            l.removed !== true &&
+            l.blockNumber !== null &&
+            isAddressEqual(l.address, token.address) &&
+            isAddressEqual(l.args.from, settings.vault) &&
+            isAddressEqual(l.args.to, wallet),
+        )
+        .map((l) => ({ value: l.args.value, block: l.blockNumber ?? 0n, tx: l.transactionHash ?? '' }))
     },
   }
 }

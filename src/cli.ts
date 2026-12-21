@@ -17,6 +17,7 @@ import { checkFolder, startService, takeLock } from './service.ts'
 import { DEFAULT_RPC, checkSettings, type Settings } from './settings.ts'
 import { DEFAULT_RATE, Signer } from './signer.ts'
 import { sweep as sweepToVault } from './sweep.ts'
+import { plain } from './text.ts'
 import { TOKENS } from './tokens.ts'
 import { Watcher, chainReader } from './watcher.ts'
 
@@ -376,11 +377,15 @@ async function limits(flags: Flags): Promise<void> {
   console.log('\nChanged. Restart the signer for this to take effect.')
 }
 
+// One journal entry as one line. The journal is a file, and part of an entry
+// can be a caller's own words, so what is shown is cut to a length and has no
+// control characters: an entry cannot clear the screen or draw a second line
+// that looks like another entry.
 function describe(e: Entry): string {
   const when = new Date(e.time * 1000).toISOString().replace('.000Z', 'Z')
-  const what = e.payment ? `${usd(e.payment.value)} to ${e.payment.to}` : ''
-  const tag = e.kind === 'signed' && e.funded ? 'signed (funded)' : e.kind
-  return [when, tag.padEnd(15), what, e.detail].filter((s) => s.length > 0).join('  ')
+  const what = e.payment ? `${usd(e.payment.value)} to ${plain(e.payment.to, 42)}` : ''
+  const tag = e.kind === 'signed' && e.funded ? 'signed (funded)' : plain(e.kind, 15)
+  return [when, tag.padEnd(15), what, plain(e.detail, 400)].filter((s) => s.length > 0).join('  ')
 }
 
 async function status(flags: Flags): Promise<void> {
@@ -393,16 +398,17 @@ async function status(flags: Flags): Promise<void> {
   if (reply?.status === 'address') {
     const mode = await ask(p.socket, { method: 'mode' }, 2_000).catch(() => null)
     if (mode?.status === 'mode' && mode.trialUntil !== null) console.log(`${trialLine(mode.trialUntil)}\n`)
+    if (!isAddress(reply.address)) throw new Error('whatever answers on the wallet\'s socket is not the signer')
     console.log(`signer    running`)
     console.log(`address   ${reply.address}`)
     const b = await ask(p.socket, { method: 'balance' }, 15_000).catch(() => null)
     if (b?.status === 'balance' && b.balance !== null) console.log(`balance   ${usd(b.balance)}  (the most that can be lost from this wallet)`)
-    else console.log(`balance   unknown: ${b?.status === 'balance' && b.problem ? b.problem : 'the signer did not answer'}`)
+    else console.log(`balance   unknown: ${b?.status === 'balance' && b.problem ? plain(b.problem) : 'the signer did not answer'}`)
     const h = await ask(p.socket, { method: 'holds' }, 2_000).catch(() => null)
     if (h?.status === 'holds' && h.holds.length > 0) console.log(`waiting   ${h.holds.length} payment(s) held for you; see: tagout holds`)
   } else {
     console.log(`signer    NOT running (start it with: tagout start)`)
-    console.log(`address   ${loadKeystore(p.keystore).address}  (from the file, not verified)`)
+    console.log(`address   ${plain(loadKeystore(p.keystore).address, 42)}  (from the file, not verified)`)
   }
 
   const now = Math.floor(Date.now() / 1000)
@@ -427,6 +433,11 @@ async function holds(flags: Flags): Promise<void> {
   if (reply?.status !== 'holds') {
     throw new Error('the signer is not running; held payments are forgotten when it stops, so the agent must ask again')
   }
+  // What is printed here is what the owner acts on, so it is checked for
+  // shape first: a payee is an address and an amount is a whole number.
+  const wellFormed = (h: (typeof reply.holds)[number]) =>
+    Number.isSafeInteger(h?.id) && isAddress(h.payee) && /^\d{1,30}$/.test(h.value) && /^\d{1,30}$/.test(h.approve) && Number.isSafeInteger(h.expiresAt)
+  if (!Array.isArray(reply.holds) || !reply.holds.every(wellFormed)) throw new Error('whatever answers on the wallet\'s socket is not the signer')
   if (reply.holds.length === 0) return console.log('nothing is waiting')
 
   const now = Math.floor(Date.now() / 1000)

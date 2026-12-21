@@ -82,6 +82,10 @@ export function decide(
 ): Decision {
   if (p.from !== self) return { action: 'refuse', reason: 'payer is not this wallet' }
   if (p.to === self) return { action: 'refuse', reason: 'payee is this wallet' }
+  // A payment of nothing costs a seller nothing to ask for, and once signed it
+  // would count as an earlier payment: the seller would stop being new, and
+  // its next charge would skip the limit for a payee never paid before.
+  if (p.value === 0n) return { action: 'refuse', reason: 'the amount is zero' }
   if (p.validBefore <= BigInt(now)) return { action: 'refuse', reason: 'already expired' }
   if (p.validAfter > BigInt(now)) return { action: 'refuse', reason: 'not valid until a later time' }
   if (p.validBefore - BigInt(now) > BigInt(limits.maxValiditySeconds)) {

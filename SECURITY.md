@@ -4,7 +4,7 @@ Tagout is a security tool that handles a wallet key, so reports of problems are 
 
 ## Status
 
-This is version 0.2.1. The code has not been audited or reviewed by anyone outside the project. Keep the wallet's balance to an amount you can afford to lose.
+This is version 0.2.2. The code has not been audited or reviewed by anyone outside the project. Keep the wallet's balance to an amount you can afford to lose.
 
 ## Reporting a problem
 

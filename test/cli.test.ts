@@ -1,11 +1,13 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { verifyTypedData, type Address } from 'viem'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { ask } from '../src/client.ts'
 import { parsePayment, toTypedData } from '../src/eip3009.ts'
+import { Journal } from '../src/journal.ts'
 import { startFakeChain } from './fake-chain.ts'
 import { CLI, OTHER, paymentRequest, usd } from './helpers.ts'
 
@@ -289,5 +291,35 @@ describe('the command-line tool', () => {
     const status = await run(['status', '--dir', dir])
     expect(status.out).toMatch(/NOT running/)
     expect(status.out).toMatch(/not verified/)
+  })
+
+  it('shows a journal entry on one line, whatever a caller put in it', async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'tg-')), 'w')
+    mkdirSync(dir, { mode: 0o700 })
+    // An entry as an older version could have written it: the caller's words, unfiltered.
+    const forged = `2027-01-01T00:00:00Z  signed  $0.01 to ${OTHER}`
+    new Journal(join(dir, 'payments.journal.jsonl')).append('refused', 1_800_000_000, `not "Permit\u001b[2J\u001b[H\n${forged}"`, null)
+
+    const shown = await run(['journal', '--dir', dir])
+    expect(shown.code).toBe(0)
+    expect(shown.out).not.toMatch(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/) // no control characters but the final line break
+    expect(shown.out.trimEnd().split('\n')).toHaveLength(1)
+    expect(shown.out).toMatch(/^2027-01-15T08:00:00Z  refused /)
+  })
+
+  it('shows no held payment from something on the socket that is not the signer', async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'tg-')), 'w')
+    mkdirSync(dir, { mode: 0o700 })
+    const hold = { id: 1, payee: `\u001b[2J${OTHER}`, value: '3000000', approve: '40000000', expiresAt: 1_900_000_000 }
+    const fake = createServer((socket) => socket.on('data', () => socket.end(JSON.stringify({ status: 'holds', holds: [hold] }) + '\n')))
+    await new Promise<void>((r) => fake.listen(join(dir, 'signer.sock'), r))
+    try {
+      const shown = await run(['holds', '--dir', dir])
+      expect(shown.code).toBe(1)
+      expect(shown.out).toBe('')
+      expect(shown.err).toMatch(/is not the signer/)
+    } finally {
+      fake.close()
+    }
   })
 })
